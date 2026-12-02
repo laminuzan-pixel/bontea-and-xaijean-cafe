@@ -40,8 +40,8 @@ Storage lives on a Neon branch, next to the database. Create everything on the *
 ## 3. Vercel
 
 1. Import the GitHub repository. Framework: Next.js. Node 22. The build command comes from `vercel-build`.
-2. Plan: the auto-cancel cron runs every 5 minutes (`vercel.json`), which needs **Pro**; Hobby allows daily crons only.
-   On Hobby, change its schedule to daily: the Order board already runs auto-cancel every 3 seconds while open.
+2. Plan: Hobby works. Both crons run daily (`vercel.json`); Hobby allows daily crons only. Auto-cancel mainly runs from
+   the Order board poll (every 3 seconds while open); the daily cron is a backstop. On Pro you can set it to `*/5 * * * *`.
 3. Environment variables (Production; Preview gets its own `DATABASE_URL` from the integration). Set `STORAGE_*` for
    **Production only**: a preview using them would upload into production storage. To test uploads on previews, create
    a `dev` branch in Neon and give Preview that branch's endpoint and a key made on it (a key works only on its branch

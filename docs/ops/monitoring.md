@@ -18,7 +18,7 @@ monitor (for example a free "healthchecks"-style service) that alerts when a pin
 
 | Env var | Job | Expect a ping every | Grace |
 |---|---|---|---|
-| `HEARTBEAT_URL_AUTO_CANCEL` | `/api/cron/auto-cancel` | 5 minutes | 15 minutes |
+| `HEARTBEAT_URL_AUTO_CANCEL` | `/api/cron/auto-cancel` | 24 hours | 2 hours |
 | `HEARTBEAT_URL_PURGE` | `/api/cron/purge` | 24 hours | 2 hours |
 
 ## Neon compute after the first week (ADR 0001)

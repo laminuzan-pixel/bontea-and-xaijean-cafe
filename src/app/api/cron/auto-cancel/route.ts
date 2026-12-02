@@ -3,7 +3,8 @@ import { heartbeat } from "@/lib/alert";
 import { cronAuthorized } from "@/lib/cron";
 import { autoCancelExpired } from "@/modules/ordering";
 
-// Every 5 minutes (vercel.json). The Order board poll also runs it, so a missed run costs nothing. A thrown error is
+// Daily at 04:00 Manila (vercel.json; Hobby allows daily crons only). The Order board poll runs it every 3s while open,
+// so this is only a backstop for when no board is open. A thrown error is
 // alerted by instrumentation.ts; a run that never happens shows up as a missing heartbeat.
 export async function GET(req: Request) {
   if (!cronAuthorized(req.headers.get("authorization"))) return new Response("Unauthorized", { status: 401 });
