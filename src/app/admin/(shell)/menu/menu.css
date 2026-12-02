@@ -1,0 +1,13 @@
+/* Wiring for the canvas Menu, Edit Drink and Option groups markup in React. Canvas styles: admin.css, admin-screens.css. */
+
+/* Switches and stars submit their own small forms; the forms stay out of the canvas flex layout. */
+.ad-dcard-foot > form, .ad-toggle-row > form, .ad-opt > form { display: contents; }
+.ad a.ad-iconbtn { text-decoration: none; }
+.ad-dcard-pad { padding-left: var(--space-4); }
+
+/* No photo yet: the backdrop color with the category's icon, as in the Staff app and Kiosk. */
+.ad-dcard-art .ad-art-icon { width: 56px; height: 56px; align-self: center; color: var(--forest); opacity: 0.55; }
+.ad-photo-art .ad-art-icon { width: 96px; height: 96px; align-self: center; color: var(--forest); opacity: 0.55; }
+
+/* Back link (canvas staff.css, which the Admin may not load). */
+.ad .sa-slip-back { min-height: 48px; display: inline-flex; align-items: center; gap: var(--space-2); padding: 0; border: 0; background: transparent; color: var(--forest); font-size: 15px; font-weight: 600; text-decoration: none; }

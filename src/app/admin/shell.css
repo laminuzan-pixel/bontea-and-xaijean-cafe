@@ -1,0 +1,44 @@
+/* Wiring for the canvas Admin CSS (admin.css, admin-screens.css stay verbatim): links and forms where the canvas has buttons. */
+
+/* Sign out is a form; its button is the nav item */
+.ad-nav form, .ad-sheet form { display: contents; }
+/* The More sheet is portaled to <body>, outside .ad */
+.ad-sheet button { font-family: inherit; cursor: pointer; }
+
+/* The real shop name is longer than the canvas's "BonTea": beside the centered pill nav it wraps to two lines and stops short of the pill */
+@container page (min-width: 1100px) {
+  .ad-c .ad-top-txt { min-width: 0; max-width: calc(50cqw - 372px); }
+  .ad-c .ad-top-txt strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+}
+@container page (min-width: 1300px) { .ad-c .ad-top-txt { max-width: calc(50cqw - 556px); } }
+/* More than 12 hours: label every other one, and every fourth on narrow screens */
+@container page (max-width: 899px) { .ad-chart-x span.is-alt { visibility: hidden; } }
+
+/* Date range and status filters are links (aria-current), styled like the canvas's pressed buttons */
+.ad-seg a { min-height: 40px; min-width: 72px; display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--space-4); border-radius: var(--radius-full); color: var(--ink-muted); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.ad-seg a[aria-current="page"] { background: var(--surface-raised); color: var(--ink); box-shadow: var(--shadow-sm); }
+@container page (max-width: 699px) { .ad-seg a { flex: 1 1 0; min-width: 0; padding: 0 var(--space-2); } }
+.ad a.ad-cat { color: var(--ink); text-decoration: none; }
+.ad-c a.ad-cat[aria-current="page"] { background: var(--forest); color: var(--on-forest); border-color: var(--forest); }
+.ad-c a.ad-cat[aria-current="page"] .ad-cat-n { background: var(--lime); color: var(--ink); }
+.ad a.ad-ono { color: var(--ink); text-decoration: none; }
+.ad a.ad-link { display: inline-flex; align-items: center; }
+.ad a.sa-slip-back { text-decoration: none; }
+.ad-csv-list { margin: 0; padding: 0; list-style: none; }
+
+/* One Order: OrderSlip's .sa-paper takes the canvas .ad-paper sizing */
+.ad-order .sa-paper { width: 100%; }
+@container page (min-width: 1100px) { .ad-order .sa-paper { margin: 0; } }
+@media print {
+  .ad .ad-order .sa-paper { width: 72mm; max-width: 72mm; margin: 0; padding: 0; border: 0; box-shadow: none; color: #000000; }
+  .ad .sa-paper-head span, .ad .sa-paper-opts { color: #000000; }
+  .ad .sa-paper-head img { filter: grayscale(1); }
+}
+
+/* Sign-in on a phone: the real shop name wraps short of the band's picture */
+@container page (max-width: 899px) { .ad-si-name { padding-right: 120px; } }
+
+/* globals.css lays every <label> out as a column; the canvas assumes browser defaults. Zero specificity, so canvas classes (.ad-date, .ad-select, .bt-field…) still win. */
+/* globals.css styles bare labels and inputs for the old UI; give the canvas the browser defaults it was drawn on.
+   :where() keeps this at element weight, so every canvas class still wins. */
+:where(.ad, .ad-ovl) label, :where(.ad, .ad-ovl) input { all: revert; }

@@ -1,0 +1,64 @@
+/* Motion shared by the Kiosk, Staff app and Admin. Only transform and opacity move; durations come from the
+   --dur-* tokens (bontea.css), which drop to 0 when the device asks for reduced motion. */
+
+@keyframes m-fade { from { opacity: 0; } }
+@keyframes m-up { from { transform: translateY(100%); } }
+@keyframes m-left { from { transform: translateX(100%); } }
+@keyframes m-zoom { from { opacity: 0; transform: scale(0.96); } }
+@keyframes m-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes m-drop { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes m-step-fwd { from { opacity: 0; transform: translateX(16px); } }
+@keyframes m-step-back { from { opacity: 0; transform: translateX(-16px); } }
+@keyframes m-grow { from { transform: scaleY(0); } }
+@keyframes m-shine { to { background-position: -200% 0; } }
+
+/* ---------- Overlays (Drink drawer, dialogs, More sheet) ----------
+   The scrim fades; the panel slides up on a phone, zooms in when centered, and comes from the right as the Kiosk drawer.
+   Closing replays it in reverse, faster (leaveAnimation.ts adds .is-closing to a copy). */
+.k-scrim { animation: m-fade var(--dur-slow) var(--ease-out); }
+.kb-drawer, .ad-dialog, .ad-sheet, .sa-dialog { animation: m-up var(--dur-slow) var(--ease-out); }
+@container ovl (min-width: 600px) { .ad-dialog, .sa-dialog { animation-name: m-zoom; } }
+@container ovl (min-width: 768px) { .kb-drawer { animation-name: m-left; } }
+.k-ovl.is-closing { pointer-events: none; }
+.k-ovl.is-closing :is(.k-scrim, .kb-drawer, .ad-dialog, .ad-sheet, .sa-dialog) { animation-direction: reverse; animation-duration: var(--dur-fast); animation-fill-mode: forwards; }
+
+/* ---------- Press feedback: touch screens never see :hover ---------- */
+:is(.k-pill, .k-cat, .kb-railbtn, .kb-seg button, .k-add, .ck-opt, .ck-zone, .bt-stepper button, .k-close, .sa-tab, .sa-tool, .sa-cartbar, .sa-panel-back, .sa-status-tabs button, .sa-seg button, .ad-iconbtn, .ad-sheet-item, .ad-navi, .cs-rail-btn) {
+  transition: scale var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+:is(.k-pill, .k-cat, .kb-railbtn, .kb-seg button, .k-add, .bt-chip, .bt-stepper button, .k-close, .sa-tab, .sa-tool, .sa-cartbar, .sa-panel-back, .sa-status-tabs button, .sa-seg button, .ad-iconbtn, .ad-navi):active:not(:disabled) { scale: 0.95; }
+:is(.bt-drink, .kb-row, .yo-card, .ck-opt, .ck-zone, .ad-sheet-item, .cs-rail-btn):active:not(:disabled) { scale: 0.98; }
+
+/* ---------- Things that appear ---------- */
+.kb-bar, .ad-savebar { animation: m-rise var(--dur-slow) var(--ease-out); } /* the phone cart bar; Save changes */
+.bt-notice { animation: m-drop var(--dur-base) var(--ease-out); }
+.kb-line, .sa-line, .sa-ordwrap { animation: m-rise var(--dur-base) var(--ease-out); } /* a cart line added; an Order arriving in a column */
+.sa-ordwrap.is-closing { z-index: 1; pointer-events: none; animation: m-zoom var(--dur-fast) var(--ease-out) reverse forwards; } /* an Order leaving its column (leaveInPlace) */
+.ad-confirm, .tk-confirm, .ad-newgroup, .ad-area-form, .ad-hour-times.m-in { animation: m-drop var(--dur-base) var(--ease-out); } /* in-page confirms, inline forms, opened hours */
+.m-step-fwd { animation: m-step-fwd var(--dur-slow) var(--ease-out); }
+.m-step-back { animation: m-step-back var(--dur-slow) var(--ease-out); }
+/* Checkout progress: the ring fills, the rail's dots and lines change color */
+.cs-ring circle { transition: stroke-dasharray var(--dur-slow) var(--ease-out); }
+.cs-dot { transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out); }
+.cs-rail-item::before { transition: background-color var(--dur-base) var(--ease-out); }
+
+/* ---------- Polish ---------- */
+@keyframes m-pop { from { opacity: 0; transform: scale(0.8); } }
+@keyframes m-burst { from { opacity: 0; transform: scale(0.4) rotate(-12deg); } }
+.tk-numrow .bt-badge { animation: m-pop var(--dur-slow) var(--ease-pop); } /* the tracker's status and payment chips, each time they change */
+.tk-status { transition: background-color var(--dur-slow) var(--ease-out); }
+.tk-burst { transform-origin: top right; animation: m-burst calc(var(--dur-slow) * 2) var(--ease-pop); } /* "Ready": the leaves burst in once */
+.ad-bar-fill { transform-box: fill-box; transform-origin: bottom; animation: m-grow calc(var(--dur-slow) * 2) var(--ease-out); } /* Sales bars grow in */
+.cs, .kb-page { animation: m-fade var(--dur-slow) var(--ease-out); } /* Kiosk: Menu and Checkout swap with a fade */
+
+/* Admin: while a page loads */
+.ad-bone { display: block; flex: none; max-width: 100%; border-radius: var(--radius-md); background: linear-gradient(90deg, var(--line) 0%, var(--surface-sunken) 50%, var(--line) 100%) 0 0 / 200% 100%; animation: m-shine 1.4s linear infinite; }
+.ad-skel-stack { display: flex; flex-direction: column; gap: var(--space-2); }
+.ad-dcard .ad-dcard-art.ad-bone { border-radius: 0; } /* a Menu card's photo strip */
+/* Admin: pages crossfade on navigation (React ViewTransition) */
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--dur-slow); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-bone { animation: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

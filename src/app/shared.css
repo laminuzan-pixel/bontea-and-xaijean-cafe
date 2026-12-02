@@ -1,0 +1,12 @@
+/* The Shared pages (page not found, Something went wrong) on top of bontea-kiosk.css. From the canvas shared.css. */
+.k-root button:focus-visible, .k-root a:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus-ring); }
+
+/* ---------- Not found and error ---------- */
+.sh-body { max-width: 40ch; margin: 0; }
+.sh-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); width: 100%; margin-top: var(--space-2); }
+.sh-actions .bt-btn { text-decoration: none; }
+@container page (max-width: 559px) { .sh-actions { flex-direction: column; } .sh-actions .bt-btn { width: 100%; } }
+.sh-hint { display: flex; align-items: flex-start; gap: var(--space-3); width: 100%; margin-top: var(--space-4); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-sunken); text-align: left; }
+.sh-hint .k-i { margin-top: 2px; color: var(--forest); }
+.sh-hint p { margin: 0; font-size: 15px; line-height: 22px; color: var(--ink-muted); }
+.sh-hint a { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; white-space: nowrap; }

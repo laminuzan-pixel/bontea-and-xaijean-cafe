@@ -1,0 +1,1 @@
+ALTER TABLE "option_group" ADD COLUMN "active" boolean DEFAULT true NOT NULL;

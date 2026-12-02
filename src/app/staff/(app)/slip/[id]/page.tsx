@@ -1,0 +1,33 @@
+import { notFound } from "next/navigation";
+import { OrderSlip } from "@/app/OrderSlip";
+import { PrintButton } from "@/app/PrintButton";
+import { db } from "@/db/client";
+import { requireStaff } from "@/lib/auth";
+import { strings } from "@/lib/strings";
+import { orderById } from "@/modules/ordering";
+import { getShop } from "@/modules/shop";
+
+const s = strings.staff.slip;
+
+/** Order slip for Staff to view or print (story 68). Printing leaves only the paper (staff.css). */
+export default async function OrderSlipPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireStaff();
+  const id = Number((await params).id);
+  if (!Number.isSafeInteger(id)) notFound();
+  const [o, shop] = await Promise.all([orderById(db, id), getShop(db)]);
+  if (!o) notFound();
+  return (
+    <section className="sa-slip-view" aria-label={s.label(strings.orderNumber(o.orderNumber))}>
+      <div className="sa-slip-bar">
+        <a className="sa-slip-back" href="/staff/board">
+          <svg className="k-i k-i-20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19 12H5 M11 6l-6 6 6 6" />
+          </svg>
+          {s.back}
+        </a>
+        <PrintButton label={s.print} className="bt-btn bt-btn-primary" />
+      </div>
+      <OrderSlip o={o} shop={shop} />
+    </section>
+  );
+}

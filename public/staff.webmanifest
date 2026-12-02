@@ -1,0 +1,13 @@
+{
+  "name": "BonTea Staff app",
+  "short_name": "BonTea Staff",
+  "start_url": "/staff",
+  "scope": "/staff",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1c723f",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/apple-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

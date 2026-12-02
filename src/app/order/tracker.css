@@ -1,0 +1,6 @@
+/* Order tracker wiring the canvas kiosk.css leaves out: the on-page cancel confirm and the share message. */
+.tk-confirm { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-sunken); }
+.tk-confirm p { margin: 0; font-weight: 600; font-size: 17px; }
+.tk-msg { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.ck-drop[aria-disabled] { opacity: 0.6; cursor: progress; }
+.tk-drop { flex-direction: row; font-size: 16px; font-weight: 400; } /* globals.css stacks every label */

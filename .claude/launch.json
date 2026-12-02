@@ -1,0 +1,32 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "dev-memory",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "next",
+        "dev",
+        "-p",
+        "3300"
+      ],
+      "port": 3300,
+      "env": {
+        "DATABASE_URL": "pglite:memory",
+        "SEED_OPEN_ALL_DAY": "1",
+        "SESSION_SECRET": "4f7a2c42-d3e7-423f-87f7-a3c0fe8b16f5",
+        "OWNER_SEED_EMAIL": "owner@local.test",
+        "OWNER_SEED_PASSWORD": "b1783a77-3d1e-420c-8619-027b2d830209"
+      }
+    }
+  ]
+}

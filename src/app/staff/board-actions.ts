@@ -1,0 +1,61 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { db } from "@/db/client";
+import { requireStaff } from "@/lib/auth";
+import { attempt } from "@/lib/errors";
+import * as ordering from "@/modules/ordering";
+import { isKioskPaused, setKioskPaused } from "@/modules/shop";
+import { objectStorage } from "@/storage/s3";
+import { staffCard } from "./board/staffCard";
+
+/**
+ * The Order board polls this (~3 s). It also runs the 30-minute auto-cancel, so a missed cron run costs nothing
+ * (spec: Jobs). Staff-only, unlike the Customer's order page.
+ */
+export async function boardAction() {
+  await requireStaff();
+  const now = new Date();
+  await ordering.autoCancelExpired(db, now);
+  const [open, done, kioskPaused] = await Promise.all([ordering.openOrders(db), ordering.todaysDoneOrders(db, now), isKioskPaused(db)]);
+  return { now: now.getTime(), kioskPaused, open: open.map(staffCard), done };
+}
+
+/** A short-lived signed URL for the Payment proof image (private area; Staff only). Null when there is no image. */
+export async function proofUrlAction(orderId: number) {
+  await requireStaff();
+  const key = await ordering.proofObjectKey(db, Number(orderId));
+  return key && objectStorage.presignDownload(key); // a storage failure throws, so the board can tell it apart from "no image"
+}
+
+const id = Number;
+export async function approveProofAction(orderId: number) {
+  const me = await requireStaff();
+  return attempt(() => ordering.approvePaymentProof(db, me, id(orderId), new Date()));
+}
+export async function rejectProofAction(orderId: number, reason: string) {
+  const me = await requireStaff();
+  return attempt(() => ordering.rejectPaymentProof(db, me, id(orderId), String(reason), new Date()));
+}
+export async function markPaidCashAction(orderId: number) {
+  const me = await requireStaff();
+  return attempt(() => ordering.markPaidCash(db, me, id(orderId), new Date()));
+}
+export async function advanceOrderAction(orderId: number, riderName?: string) {
+  const me = await requireStaff();
+  return attempt(() => ordering.advanceOrder(db, me, id(orderId), new Date(), riderName === undefined ? undefined : String(riderName)));
+}
+export async function cancelOrderAction(orderId: number, reason: string) {
+  const me = await requireStaff();
+  return attempt(() => ordering.staffCancelOrder(db, me, id(orderId), String(reason), new Date()));
+}
+export async function refundSentAction(orderId: number) {
+  const me = await requireStaff();
+  return attempt(() => ordering.markRefundSent(db, me, id(orderId), new Date()));
+}
+
+/** Pause / resume Kiosk orders (story 66); recorded with who did it. */
+export async function setKioskPausedAction(paused: boolean) {
+  const me = await requireStaff();
+  await setKioskPaused(db, paused === true, me.staffId, new Date());
+  revalidatePath("/staff", "layout");
+}

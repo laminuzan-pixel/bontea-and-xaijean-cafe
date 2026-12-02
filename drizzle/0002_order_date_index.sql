@@ -1,0 +1,1 @@
+CREATE INDEX "order_date_idx" ON "order" USING btree ("orderDate");

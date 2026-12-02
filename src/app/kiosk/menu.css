@@ -1,0 +1,7 @@
+/* Wiring the canvas kiosk.css leaves to its frame: undo globals.css's column <label> on the search. */
+.k-root .k-search { flex-direction: row; gap: 0; font-weight: 400; font-size: 16px; }
+/* Centavo prices (₱120.00) are wider than the canvas's ₱120: tighten Add to cart so it still fits beside the stepper on a phone. */
+@container ovl (max-width: 479px) {
+  .k-ovl .kb-drawer .k-sheet-foot .bt-btn { padding-inline: var(--space-2); gap: 4px; }
+  .k-ovl .kb-drawer .k-sheet-foot .bt-btn-trail::before { margin-right: 4px; }
+}

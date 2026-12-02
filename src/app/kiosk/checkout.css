@@ -1,0 +1,137 @@
+/* Canvas checkout-steps.css, verbatim. Wiring for this app is at the end. */
+/* Checkout: Step Rail. Uses the tokens and shared pieces in bontea-kiosk.css.
+   Phone: progress ring and a bottom action bar. 768px up: step rail, step, and order panel with the actions.
+   Breakpoints query the "page" container, so no rule here styles .k-cq itself. */
+
+/* position: relative contains the visually hidden file inputs, which would otherwise stretch the screen behind it */
+.cs { position: relative; }
+.cs-page { display: flex; flex-direction: column; min-height: 100vh; }
+.cs .kb-top { position: static; }
+.cs button:disabled { cursor: not-allowed; }
+.cs-rail-list { list-style: none; margin: 0; padding: 0; }
+
+/* ---------- Phone progress ring ---------- */
+.cs-ringhead { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--forest-soft); }
+.cs-ring { position: relative; width: 64px; height: 64px; flex: none; display: grid; place-items: center; }
+.cs-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cs-ring-n { font-family: var(--font-display); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.cs-ring-txt { display: flex; flex-direction: column; min-width: 0; }
+.cs-ring-txt strong { font-family: var(--font-display); font-weight: 600; font-size: 22px; line-height: 28px; }
+.cs-ring-txt .k-muted { font-size: 14px; line-height: 20px; }
+
+/* ---------- Layout ---------- */
+.cs-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; align-content: start; gap: var(--space-5); width: 100%; max-width: 1320px; margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-8); }
+.cs-main, .cs-card { min-width: 0; }
+.cs-head { margin-bottom: var(--space-5); }
+.cs-title { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 28px; line-height: 34px; letter-spacing: -0.01em; text-wrap: balance; }
+.cs-title:focus { outline: none; }
+/* The ring already names the step on a phone, so the heading there is for screen readers */
+@container page (max-width: 767px) { .cs-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+.cs-sub { margin: var(--space-1) 0 0; color: var(--ink-muted); font-size: 17px; line-height: 24px; }
+.cs .ck-form { gap: var(--space-5); }
+@container page (max-width: 429px) { .cs .bt-choices-kiosk .bt-chip { padding-inline: 17px; } }
+
+/* ---------- Steps ---------- */
+.cs-lines { gap: var(--space-5); }
+.cs-more { align-self: flex-start; max-width: 100%; padding-inline: var(--space-5); white-space: nowrap; }
+.cs-line-off .kb-thumb img { filter: grayscale(1); opacity: 0.55; }
+.cs-off { display: inline-flex; margin-top: var(--space-1); padding: 2px 10px; border-radius: var(--radius-full); background: var(--danger-soft); color: var(--danger); font-size: 13px; line-height: 20px; font-weight: 600; }
+.cs-uploading { cursor: progress; }
+.cs-uploading .k-i { animation: cs-spin 900ms linear infinite; }
+@keyframes cs-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cs-uploading .k-i { animation: none; } }
+.cs-busy { opacity: 0.6; pointer-events: none; }
+.cs-proof { flex-wrap: wrap; }
+.cs-proof-stale { background: var(--honey-soft); }
+.cs-proof-txt { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
+.cs-proof-txt strong { display: block; font-size: 15px; line-height: 20px; }
+.cs-proof-txt .k-muted { font-size: 14px; line-height: 20px; }
+.cs-proof .k-pill:focus-within { box-shadow: var(--focus-ring); }
+.cs-recap { padding-top: var(--space-5); border-top: 1px solid var(--line); }
+.cs-recap .k-h2 { margin-bottom: var(--space-2); }
+.cs-recap-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 64px; border-bottom: 1px solid var(--line); }
+.cs-recap-row:last-child { border-bottom: 0; }
+.cs-recap-row strong { display: block; font-size: 16px; line-height: 22px; }
+.cs-recap-row .kb-link-btn { min-height: var(--target-kiosk); color: var(--forest); }
+
+/* ---------- Step rail ---------- */
+.cs-rail { display: none; }
+.cs-rail-item { position: relative; }
+.cs-rail-item::before { content: ""; position: absolute; width: 4px; border-radius: 2px; background: var(--line); }
+.cs-rail-item:last-child::before { display: none; }
+.cs-rail-item.is-done::before { background: var(--forest); }
+.cs-rail-btn { width: 100%; display: flex; align-items: center; border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--ink-muted); font: inherit; cursor: pointer; }
+.cs-dot { position: relative; z-index: 1; width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: var(--radius-full); border: 2px solid var(--line-strong); background: var(--surface-raised); color: var(--ink-muted); }
+.is-done .cs-dot { background: var(--forest); border-color: var(--forest); color: var(--on-forest); }
+.is-now .cs-dot { background: var(--lime); border-color: var(--forest); color: var(--ink); }
+.is-done .cs-rail-btn { color: var(--ink); }
+.is-now .cs-rail-btn { background: var(--forest-soft); color: var(--forest); }
+.cs-rail-txt { display: flex; flex-direction: column; min-width: 0; font-weight: 600; }
+.cs-answer { margin-top: 2px; color: var(--ink-muted); font-weight: 500; font-size: 13px; line-height: 17px; overflow-wrap: anywhere; }
+
+/* ---------- Order panel ---------- */
+.cs-sum { display: none; }
+.cs-sum-line { align-items: center; }
+.cs-sum-nav { display: flex; flex-direction: column; gap: var(--space-3); }
+.cs-sum-nav .bt-btn { padding-inline: var(--space-3); }
+
+/* ---------- Phone action bar ---------- */
+.cs-bar { position: sticky; bottom: 0; z-index: 20; background: var(--surface-raised); border-top: 1px solid var(--line); }
+.cs-bar-in { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "info info" "back next"; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); }
+.cs-bar-info { grid-area: info; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; }
+.cs-bar-info .kb-hint { text-align: left; }
+.cs-bar-total { flex: none; font-family: var(--font-display); font-size: 22px; line-height: 26px; font-variant-numeric: tabular-nums; }
+.cs-bar-back { grid-area: back; }
+.cs-bar-next { grid-area: next; min-width: 0; }
+/* While placing there is no Back, so the button takes the whole row */
+.cs-bar-placing .cs-bar-next { grid-column: 1 / -1; }
+.cs-bar .bt-btn { white-space: nowrap; }
+.cs-bar-next .bt-btn { padding-inline: var(--space-3); }
+.cs-error { color: var(--danger); font-weight: 600; }
+@container page (max-width: 359px) { .cs-bar .bt-btn { padding-inline: var(--space-4); } }
+
+/* ---------- Portrait tablet: slim rail, step, order panel ---------- */
+@container page (min-width: 768px) {
+  .cs-ringhead, .cs-recap, .cs-bar { display: none; }
+  .cs .cs-body { grid-template-columns: 88px minmax(0, 1fr) 270px; padding: var(--space-6) var(--space-5) var(--space-8); }
+  .cs-card { padding: var(--space-2) 0; }
+  .cs .cs-rail { display: block; position: sticky; top: var(--space-6); }
+  .cs-rail .cs-rail-h { display: none; }
+  .cs-rail .cs-rail-btn { flex-direction: column; justify-content: center; gap: 6px; min-height: 100px; padding: var(--space-2) 0; text-align: center; }
+  .cs-rail .cs-rail-txt { font-size: 13px; line-height: 16px; }
+  .cs-rail .cs-long, .cs-rail .cs-answer { display: none; }
+  .cs-rail .cs-short { display: inline; }
+  .cs-rail .cs-rail-item::before { left: calc(50% - 2px); top: 86px; bottom: -14px; }
+  /* A long order scrolls inside the panel, so Continue never leaves the screen */
+  .cs .cs-sum { display: flex; flex-direction: column; gap: var(--space-4); position: sticky; top: var(--space-6); max-height: calc(100vh - 124px); padding: var(--space-5); }
+  .cs-sum > * { flex: none; }
+  .cs-sum > .kb-lines { flex: 0 1 auto; min-height: 56px; overflow-y: auto; scrollbar-width: thin; }
+}
+
+/* ---------- Desktop and landscape tablet: full rail with answers ---------- */
+@container page (min-width: 1100px) {
+  .cs .cs-body { grid-template-columns: 256px minmax(0, 1fr) 372px; gap: var(--space-8); padding: var(--space-6) var(--space-10) var(--space-8); }
+  .cs-rail .cs-rail-h { display: block; margin: 0 0 var(--space-2) var(--space-3); }
+  .cs-rail .cs-rail-btn { flex-direction: row; justify-content: flex-start; gap: var(--space-3); min-height: 88px; padding: var(--space-3); text-align: left; }
+  .cs-rail .cs-rail-txt { font-size: 16px; line-height: 20px; }
+  .cs-rail .cs-long, .cs-rail .cs-answer { display: inline; }
+  .cs-rail .cs-short { display: none; }
+  .cs-rail .cs-rail-item::before { left: 30px; top: 70px; bottom: -18px; }
+}
+
+/* ---------- Short screens (phone on its side): actions move to the bottom bar ---------- */
+@media (max-height: 639px) {
+  @container page (min-width: 768px) {
+    .cs .cs-bar { display: block; }
+    .cs-bar .cs-bar-in { grid-template-columns: auto minmax(0, 1fr) 260px; grid-template-areas: "back info next"; gap: var(--space-5); }
+    .cs-bar .cs-bar-placing { grid-template-areas: "info info next"; }
+    .cs-bar .cs-bar-placing .cs-bar-next { grid-column: auto; }
+    .cs-sum .cs-sum-nav { display: none; }
+    .cs .cs-sum, .cs .cs-rail { position: static; }
+    .cs .cs-sum { max-height: none; }
+  }
+}
+
+/* ---------- Wiring (not in the canvas) ---------- */
+/* globals.css lays bare labels out as columns */
+.cs label.ck-drop { flex-direction: row; font-size: inherit; line-height: inherit; font-weight: inherit; }

@@ -1,0 +1,3 @@
+/* Your orders: the header's Your orders pill would link to this page, so the canvas leaves it out here. */
+.yo-page .kb-tools { display: none; }
+.yo-card .yo-foot { margin-top: auto; } /* cards in a row share a height: keep the footers lined up */

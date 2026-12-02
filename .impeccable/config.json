@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/app/kiosk.css"
+        ],
+        "createdAt": "2026-11-16T12:16:15.760Z",
+        "reason": "Claude: .k-cup's border-top is the cup lid in the Kiosk Menu/Customize design boards' placeholder drawing, not an accent border on a card"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/app/staff/pos.css"
+        ],
+        "createdAt": "2026-11-16T13:31:09.134Z",
+        "reason": "Claude: .board-line's 3px oat left rule is copied from the Prototype Order board design (border-left 3px #E6DDD3 on each Drink line), a neutral line-item marker, not a colored card accent"
+      }
+    ]
+  }
+}
