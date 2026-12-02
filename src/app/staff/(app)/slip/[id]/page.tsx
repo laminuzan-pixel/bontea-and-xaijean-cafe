@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { OrderSlip } from "@/app/OrderSlip";
-import { PrintButton } from "@/app/PrintButton";
+import { SlipPrint } from "@/app/SlipPrint";
+import { slipReceipts } from "@/app/slipReceipt";
 import { db } from "@/db/client";
 import { requireStaff } from "@/lib/auth";
 import { strings } from "@/lib/strings";
@@ -25,7 +26,9 @@ export default async function OrderSlipPage({ params }: { params: Promise<{ id: 
           </svg>
           {s.back}
         </a>
-        <PrintButton label={s.print} className="bt-btn bt-btn-primary" />
+        <SlipPrint receipts={slipReceipts(o, shop)} className="bt-btn bt-btn-primary">
+          {s.print}
+        </SlipPrint>
       </div>
       <OrderSlip o={o} shop={shop} />
     </section>

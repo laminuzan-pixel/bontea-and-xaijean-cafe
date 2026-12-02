@@ -592,3 +592,17 @@ img.sa-proof { width: auto; max-width: 100%; height: auto; max-height: min(420px
     html.k-autobar .sa-a .sa-cat-list[data-scrolling] { scrollbar-color: #ffffff66 transparent; }
   }
 }
+
+/* The slip's Print button and this tablet's printer settings (SlipPrint) */
+.sa-print-actions { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.sa-print-setup summary { min-height: 48px; display: inline-flex; align-items: center; padding: 0 var(--space-2); color: var(--forest); font-size: 15px; font-weight: 600; cursor: pointer; }
+.sa-print-setup > div { position: absolute; top: 100%; right: 0; z-index: 5; width: min(280px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-md); }
+.sa-print-setup label { display: flex; flex-direction: column; gap: 4px; color: var(--ink); font-size: 14px; font-weight: 600; }
+.sa-print-setup select { height: 48px; padding: 0 var(--space-3); border: 1.5px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--ink); font: inherit; font-weight: 400; font-size: 16px; }
+.sa-print-setup p { margin: 0; color: var(--ink-muted); font-size: 13px; }
+.sa-print-error { flex-basis: 100%; margin: 0; color: var(--danger); font-size: 14px; text-align: right; }
+/* Browser print: the slip at the chosen paper's printable width (SlipPrint sets data-paper) */
+@media print {
+  html[data-paper="58"] .sa .sa-paper, html[data-paper="58"] .ad .ad-order .sa-paper { width: 48mm; max-width: 48mm; }
+  html[data-paper="80"] .sa .sa-paper, html[data-paper="80"] .ad .ad-order .sa-paper { width: 72mm; max-width: 72mm; }
+}

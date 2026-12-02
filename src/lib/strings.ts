@@ -885,6 +885,17 @@ export const strings = {
       vatNote: "VAT-registered",
       nonVatNote: "Non-VAT",
       notFoundBody: "Open the Order slip again from the Order board.",
+      printer: {
+        setup: "Printer settings",
+        method: "Print with",
+        methods: { browser: "Browser print", bluetooth: "Bluetooth printer", rawbt: "RawBT app" },
+        paper: "Paper",
+        saved: "Saved on this tablet only.",
+        printing: "Printing…",
+        btUnsupported: "Bluetooth printing needs Chrome on Android. Change “Print with” in Printer settings.",
+        btNoWrite: "This printer can't take receipts over Bluetooth. Try the RawBT app or Browser print.",
+        btFailed: "Couldn't reach the printer. Check that Bluetooth is on and the printer is on and nearby, then try again.",
+      },
     },
     endShift: {
       title: "End shift",

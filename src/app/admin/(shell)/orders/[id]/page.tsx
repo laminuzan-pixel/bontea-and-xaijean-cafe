@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { Notice, StatusBadge } from "@/app/bontea/ds";
 import { OrderSlip } from "@/app/OrderSlip";
+import { SlipPrint } from "@/app/SlipPrint";
+import { slipReceipts } from "@/app/slipReceipt";
 import { db } from "@/db/client";
 import { requireOwner } from "@/lib/auth";
 import { formatPeso } from "@/lib/money";
@@ -8,7 +10,6 @@ import { strings } from "@/lib/strings";
 import { orderById } from "@/modules/ordering";
 import { getShop } from "@/modules/shop";
 import { I, Ic } from "../../icons";
-import { PrintOrder } from "./PrintOrder";
 import "../../../../staff/staff.css";
 
 const o = strings.admin.ordersPage;
@@ -29,7 +30,10 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
           <Ic d={I.back} size={20} />
           {o.back}
         </a>
-        <PrintOrder label={v.print} />
+        <SlipPrint receipts={slipReceipts(x, shop)} className="bt-btn bt-btn-primary">
+          <Ic d={I.print} size={20} />
+          {v.print}
+        </SlipPrint>
       </div>
       <div className="ad-order-grid">
         <aside className="ad-order-side">

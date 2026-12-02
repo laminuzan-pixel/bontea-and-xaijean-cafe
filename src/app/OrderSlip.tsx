@@ -1,15 +1,13 @@
 import { formatPeso } from "@/lib/money";
 import { strings } from "@/lib/strings";
 import type { OrderDetails } from "@/modules/ordering";
+import { slipPayment, slipPlaced, slipWho } from "./slipReceipt";
 
 const s = strings.staff.slip;
 const k = strings.kiosk;
-const b = strings.staff.board;
-const placed = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
 
 /** The Order slip, for Staff (view/print) and the Owner's Order lookup. Styles: staff.css (sa-paper), which prints it at receipt width. */
 export function OrderSlip({ o, shop }: { o: OrderDetails; shop: { name: string; address: string; vatRegistered: boolean } }) {
-  const how = o.fulfillment === "delivery" ? k.slipDelivery(o.deliveryZoneName ?? "") : o.channel === "kiosk" ? k.slipPickup : o.dineIn ? b.dineIn : b.takeOut;
   return (
     <article className="sa-paper">
       <header className="sa-paper-head">
@@ -21,10 +19,10 @@ export function OrderSlip({ o, shop }: { o: OrderDetails; shop: { name: string; 
       <div className="sa-paper-no">
         <strong>{strings.orderNumber(o.orderNumber)}</strong>
         <span>
-          {s.placed} {placed.format(o.placedAt)}
+          {s.placed} {slipPlaced.format(o.placedAt)}
         </span>
       </div>
-      <p>{[o.customerName, o.channel === "kiosk" ? b.kiosk : b.counter, how].filter(Boolean).join(" · ")}</p>
+      <p>{slipWho(o)}</p>
       <ul className="sa-paper-lines">
         {o.lines.map((l) => (
           <li key={l.id}>
@@ -62,15 +60,7 @@ export function OrderSlip({ o, shop }: { o: OrderDetails; shop: { name: string; 
         </div>
       </dl>
       {o.seniorPwdName && <p>{s.seniorPwd(o.seniorPwdName, o.seniorPwdId ?? "")}</p>}
-      <p>
-        {[
-          k.paidChip(o.paymentMethod === "cash" ? k.cash : k.qrTransfer, o.paymentStatus === "paid"),
-          o.status === "cancelled" && `${b.cancelled}: ${o.cancelReason ?? ""}`,
-          o.refundStatus && (o.refundStatus === "due" ? b.refundDue : b.refundSent),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
+      <p>{slipPayment(o)}</p>
       <p className="sa-paper-note">{s.notReceipt}</p>
     </article>
   );
