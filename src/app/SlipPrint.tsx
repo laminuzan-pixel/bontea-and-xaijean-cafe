@@ -1,7 +1,7 @@
 "use client";
 import { type ReactNode, useEffect, useState } from "react";
 import { strings } from "@/lib/strings";
-import type { Paper } from "./slipReceipt";
+import { escposImage, LOGO_DOTS, type Paper } from "./slipReceipt";
 
 const p = strings.staff.slip.printer;
 type Method = keyof typeof p.methods;
@@ -26,6 +26,42 @@ type Bluetooth = { requestDevice(o: { filters: { services: (number | string)[] }
 
 let printer: Device | null = null; // kept until the page reloads, so the picker shows once per page
 
+const logos = new Map<Paper, Promise<Uint8Array>>();
+
+/** The shop logo as printer dots, made once per paper size; empty if it can't load (the receipt prints without it). */
+function logo(paper: Paper) {
+  if (!logos.has(paper))
+    logos.set(
+      paper,
+      (async () => {
+        const img = new Image();
+        img.src = "/logo.png";
+        await img.decode();
+        const w = LOGO_DOTS[paper];
+        const h = Math.round((img.naturalHeight * w) / img.naturalWidth);
+        const ctx = Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d")!;
+        ctx.fillStyle = "#ffffff"; // transparent corners print as paper, not black
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const { data } = ctx.getImageData(0, 0, w, h);
+        // the curve (^2.5) darkens the logo's greens so its lettering prints solid instead of speckled
+        const grey = Array.from({ length: w * h }, (_, i) => 255 * ((0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]) / 255) ** 2.5);
+        return escposImage(grey, w, h);
+      })().catch(() => {
+        logos.delete(paper);
+        return new Uint8Array();
+      }),
+    );
+  return logos.get(paper)!;
+}
+
+/** The slip's receipt with the logo on top. */
+async function withLogo(b64: string, paper: Paper) {
+  const receipt = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  // the image goes after the receipt's ESC @ (which would clear it from the printer's buffer)
+  return Uint8Array.from([...receipt.slice(0, 2), ...(await logo(paper)), ...receipt.slice(2)]);
+}
+
 function load(): Settings {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings>;
@@ -35,7 +71,8 @@ function load(): Settings {
   }
 }
 
-async function bluetoothPrint(bytes: Uint8Array) {
+/** `receipt` is a promise so the printer picker opens straight from the tap (it needs the user gesture). */
+async function bluetoothPrint(receipt: Promise<Uint8Array>) {
   const bt = (navigator as Navigator & { bluetooth?: Bluetooth }).bluetooth;
   if (!bt) throw new Error(p.btUnsupported);
   printer ??= await bt.requestDevice({ filters: SERVICES.map((s) => ({ services: [s] })), optionalServices: SERVICES });
@@ -47,6 +84,7 @@ async function bluetoothPrint(bytes: Uint8Array) {
       if (target) break;
     }
     if (!target) throw new Error(p.btNoWrite);
+    const bytes = await receipt;
     for (let i = 0; i < bytes.length; i += CHUNK) {
       const chunk = bytes.slice(i, i + CHUNK);
       // with-response writes let the printer pace us, so its buffer can't overflow
@@ -70,7 +108,8 @@ export function SlipPrint({ receipts, className, children }: { receipts: Record<
   useEffect(() => setSettings(load()), []);
   useEffect(() => {
     document.documentElement.dataset.paper = settings.paper; // staff.css sizes the browser-printed slip by this
-  }, [settings.paper]);
+    if (settings.method !== "browser") void logo(settings.paper); // ready before the tap
+  }, [settings]);
 
   function change(next: Partial<Settings>) {
     const v = { ...settings, ...next };
@@ -88,12 +127,13 @@ export function SlipPrint({ receipts, className, children }: { receipts: Record<
     const b64 = receipts[settings.paper];
     if (settings.method === "browser") return window.print();
     if (settings.method === "rawbt") {
-      window.location.href = `intent:base64,${b64}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
+      const bytes = await withLogo(b64, settings.paper);
+      window.location.href = `intent:base64,${btoa(String.fromCharCode(...bytes))}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
       return;
     }
     setBusy(true);
     try {
-      await bluetoothPrint(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+      await bluetoothPrint(withLogo(b64, settings.paper));
     } catch (e) {
       const message = e instanceof Error ? e.message : "";
       if (/cancel/i.test(message)) return; // staff closed the printer picker

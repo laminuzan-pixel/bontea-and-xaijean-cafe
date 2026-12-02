@@ -122,6 +122,44 @@ export function slipReceipt(o: OrderDetails, shop: Shop, columns: number): Uint8
   return Uint8Array.from(out);
 }
 
+/** Logo width in printer dots (8 dots/mm): about a third of the paper. Multiples of 8. */
+export const LOGO_DOTS: Record<Paper, number> = { "58": 144, "80": 176 };
+const BAND = 64; // rows per image command: small enough for a cheap printer's buffer
+
+/**
+ * A greyscale image (0 black – 255 white, one value per dot, `width` a multiple of 8) as ESC/POS raster commands
+ * (GS v 0), centered. Atkinson dithering turns the logo's greens into dot patterns instead of solid black.
+ */
+export function escposImage(grey: ArrayLike<number>, width: number, height: number): Uint8Array {
+  const px = Float32Array.from(grey);
+  const black = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      const dot = px[i] < 128;
+      black[i] = dot ? 1 : 0;
+      const err = (px[i] - (dot ? 0 : 255)) / 8;
+      for (const [dx, dy] of [[1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]]) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx >= 0 && nx < width && ny < height) px[ny * width + nx] += err;
+      }
+    }
+  const rowBytes = width / 8;
+  const out: number[] = [...CENTER];
+  for (let top = 0; top < height; top += BAND) {
+    const rows = Math.min(BAND, height - top);
+    out.push(GS, 0x76, 0x30, 0, rowBytes & 0xff, rowBytes >> 8, rows & 0xff, rows >> 8);
+    for (let y = top; y < top + rows; y++)
+      for (let bx = 0; bx < rowBytes; bx++) {
+        let byte = 0;
+        for (let bit = 0; bit < 8; bit++) byte = (byte << 1) | black[y * width + bx * 8 + bit];
+        out.push(byte);
+      }
+  }
+  return Uint8Array.from(out);
+}
+
 /** Both paper sizes' receipts as base64, for the slip's Print button to send. */
 export function slipReceipts(o: OrderDetails, shop: Shop): Record<Paper, string> {
   const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
