@@ -117,6 +117,22 @@ export async function kioskStatus(db: Db, now: Date): Promise<KioskStatus> {
   return kioskPaused ? { accepting: false, reason: "paused" } : { accepting: true };
 }
 
+const DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * How long until the shop next opens, when it's closed by Opening hours (Infinity with no hours set).
+ * Null while open or merely paused: Staff are working then.
+ */
+export function msUntilOpening(status: KioskStatus, now: Date): number | null {
+  if (status.accepting || status.reason !== "closed") return null;
+  if (!status.nextOpening) return Infinity;
+  const { daysAhead, opens } = status.nextOpening;
+  const [h, m] = opens.split(":").map(Number);
+  const { time } = manilaClock(now);
+  const sinceMidnight = (Number(time.slice(0, 2)) * 60 + Number(time.slice(3))) * 60_000 + (now.getTime() % 60_000);
+  return daysAhead * DAY_MS + (h * 60 + m) * 60_000 - sinceMidnight;
+}
+
 /** Inside Opening hours and not paused. Placement re-checks this on the server. */
 export const isAcceptingKioskOrders = async (db: Db, now: Date) => (await kioskStatus(db, now)).accepting;
 

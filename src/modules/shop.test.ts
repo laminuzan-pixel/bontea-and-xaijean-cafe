@@ -40,6 +40,18 @@ describe("isAcceptingKioskOrders", () => {
     });
   });
 
+  it("counts the time until opening while closed, and none while open or paused", async () => {
+    const until = async (iso: string) => shop.msUntilOpening(await shop.kioskStatus(db, manila(iso)), manila(iso));
+    expect(await until("2026-11-14T08:00")).toBe(2 * 60 * 60_000);
+    expect(await until("2026-11-14T09:59:30")).toBe(30_000);
+    expect(await until("2026-11-14T22:00")).toBe((3 * 24 - 12) * 60 * 60_000); // Tuesday 10:00
+    expect(await until("2026-11-14T12:00")).toBeNull();
+    await shop.setKioskPaused(db, true, null, manila("2026-11-14T12:00"));
+    expect(await until("2026-11-14T12:00")).toBeNull();
+    await shop.setOpeningHours(db, [null, null, null, null, null, null, null]);
+    expect(await until("2026-11-14T12:00")).toBe(Infinity);
+  });
+
   it("stops accepting while Staff have the Kiosk paused", async () => {
     const open = manila("2026-11-14T12:00");
     await shop.setKioskPaused(db, true, null, open);

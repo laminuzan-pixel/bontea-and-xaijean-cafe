@@ -82,7 +82,7 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
     }
     setData(next);
   }
-  const online = usePolling(refresh, POLL_MS, true);
+  const online = usePolling(refresh, data.idleMs ?? POLL_MS, true); // closed with nothing open: rarely (see boardAction)
 
   // A tab change shows fresh data at once, and the phone's current-order sheet closes.
   useEffect(() => {
