@@ -3,9 +3,10 @@
 import { db } from "@/db/client";
 import { attempt, UserError } from "@/lib/errors";
 import { withinLimit } from "@/lib/limit";
+import { shopOnce } from "@/lib/shop";
 import { strings } from "@/lib/strings";
 import { readMenu } from "@/modules/menu";
-import { kioskStatus, theBranch } from "@/modules/shop";
+import { statusAt } from "@/modules/shop";
 import * as ordering from "@/modules/ordering";
 import { objectStorage } from "@/storage/s3";
 import { customerView } from "./order/customerView";
@@ -71,7 +72,8 @@ export async function cancelOrderAction(token: string) {
 export async function kioskHeaderAction() {
   const k = strings.kiosk;
   try {
-    const [b, s] = await Promise.all([theBranch(db), kioskStatus(db, new Date())]);
+    const b = await shopOnce();
+    const s = statusAt(b.hours, b.kioskPaused, new Date());
     const text = s.accepting ? k.openNow : s.reason === "paused" ? k.pausedNow : k.closedNow;
     return { shopName: b.name, status: { text: b.address ? `${text} · ${b.address}` : text, open: s.accepting } };
   } catch {

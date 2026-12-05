@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { requireOwner } from "@/lib/auth";
+import { shopChanged } from "@/lib/shop";
 import { attempt, type ErrorCode } from "@/lib/errors";
 import { parsePeso } from "@/lib/money";
 import * as access from "@/modules/access";
@@ -10,7 +11,10 @@ import { objectStorage } from "@/storage/s3";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 const peso = (form: FormData, key: string) => parsePeso(text(form, key));
-const refresh = () => revalidatePath("/admin", "layout");
+const refresh = () => {
+  shopChanged(); // the Kiosk and share previews read a cached copy
+  revalidatePath("/admin", "layout");
+};
 
 /** These are called from client components: a UserError comes back as its code, and the Admin refreshes on success. */
 async function owned(fn: () => Promise<unknown>) {

@@ -97,3 +97,38 @@ test("POS: Senior/PWD discount only on the holder's ticked Drink", async ({ page
   await page.getByRole("button", { name: "Cash", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: /Order #\d{3} paid/ })).toBeVisible();
 });
+
+// The Kiosk reads the menu and shop settings from a cache (lib/shop), so each change must expire it at once.
+test("Kiosk: an Owner's Sold out and a Staff pause show on the Kiosk at once, and undo the same way", async ({ page, context }) => {
+  await openTill(page, "Eli", "5791");
+  const kiosk = await context.newPage();
+  const wintermelon = (soldOut: boolean) =>
+    kiosk.getByRole("button", { name: soldOut ? /^Wintermelon Milk Tea, from .*, Sold out$/ : /^Wintermelon Milk Tea, from ₱\d+$/ }).first();
+  const reload = async () => {
+    await kiosk.goto("/");
+    await kiosk.getByRole("button", { name: "All", exact: true }).click(); // it opens on Bestsellers
+  };
+  await reload();
+  await expect(wintermelon(false)).toBeVisible();
+
+  const onSale = page.getByRole("switch", { name: "Wintermelon Milk Tea on sale" });
+  await page.goto("/admin/menu");
+  await onSale.click();
+  await expect(onSale).toHaveAttribute("aria-checked", "false");
+  await reload();
+  await expect(wintermelon(true)).toBeVisible();
+  await onSale.click();
+  await expect(onSale).toHaveAttribute("aria-checked", "true");
+  await reload();
+  await expect(wintermelon(false)).toBeVisible();
+
+  await page.goto("/staff");
+  await page.getByRole("button", { name: "Pause Kiosk orders" }).click();
+  await expect(page.getByRole("button", { name: "Kiosk paused · Resume" })).toBeVisible();
+  await kiosk.goto("/");
+  await expect(kiosk.getByRole("heading", { name: "We're catching up" })).toBeVisible();
+  await page.getByRole("button", { name: "Kiosk paused · Resume" }).click();
+  await expect(page.getByRole("button", { name: "Pause Kiosk orders" })).toBeVisible();
+  await reload();
+  await expect(wintermelon(false)).toBeVisible();
+});
