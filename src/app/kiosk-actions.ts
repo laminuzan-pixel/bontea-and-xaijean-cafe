@@ -3,9 +3,8 @@
 import { db } from "@/db/client";
 import { attempt, UserError } from "@/lib/errors";
 import { withinLimit } from "@/lib/limit";
-import { shopOnce } from "@/lib/shop";
+import { menuOnce, shopOnce } from "@/lib/shop";
 import { strings } from "@/lib/strings";
-import { readMenu } from "@/modules/menu";
 import { statusAt } from "@/modules/shop";
 import * as ordering from "@/modules/ordering";
 import { objectStorage } from "@/storage/s3";
@@ -40,9 +39,10 @@ export async function orderStatusAction(token: string) {
 /** Your orders: the Orders saved on this phone as they are now, with each line's Drink photo (null if none). Unknown tokens come back null. */
 export async function savedOrdersAction(tokens: string[]) {
   const list = Array.isArray(tokens) ? tokens.slice(0, 10).map(String) : []; // the phone keeps at most 10
-  const [orders, menu] = await Promise.all([Promise.all(list.map((t) => ordering.orderByToken(db, t))), readMenu(db)]);
+  const [found, menu] = await Promise.all([ordering.ordersByTokens(db, list), menuOnce()]);
+  const byToken = new Map(found.map((o) => [o.publicToken, o]));
   const photoKey = new Map(menu.categories.flatMap((c) => c.drinks).map((d) => [d.id, d.photoKey]));
-  return orders.map(
+  return list.map((t) => byToken.get(t) ?? null).map(
     (o) =>
       o && {
         ...customerView(o),

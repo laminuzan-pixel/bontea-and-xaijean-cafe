@@ -406,6 +406,12 @@ export async function orderByToken(db: Db, publicToken: string): Promise<OrderDe
   return o ?? null;
 }
 
+/** Several Orders by public token ("Your orders" on the Customer's phone), in one read. Unknown tokens are left out. */
+export async function ordersByTokens(db: Db, publicTokens: string[]): Promise<OrderDetails[]> {
+  if (!publicTokens.length) return [];
+  return withDetails(db, await db.select().from(order).where(inArray(order.publicToken, publicTokens)));
+}
+
 /** Today's (Manila) Completed and Cancelled Orders, newest first: just what the board's done list shows (it's polled). */
 export async function todaysDoneOrders(db: Db, now: Date) {
   return db
