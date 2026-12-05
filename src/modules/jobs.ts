@@ -22,9 +22,9 @@ export async function retentionPurge(db: Db, storage: Storage, now: Date, batch 
       .from(orderEvent)
       .where(and(eq(orderEvent.orderId, order.id), sql`${orderEvent.to} = ${order.status}::text`, lte(orderEvent.at, cutoff))),
   );
-  const hasProofImage = exists(
-    db.select({ id: paymentProof.id }).from(paymentProof).where(and(eq(paymentProof.orderId, order.id), isNotNull(paymentProof.objectKey))),
-  );
+  // Not a correlated EXISTS per Order: Postgres builds this small set once, so Orders already purged are ruled out by
+  // cheap checks before the Order event lookup.
+  const hasProofImage = inArray(order.id, db.select({ id: paymentProof.orderId }).from(paymentProof).where(isNotNull(paymentProof.objectKey)));
 
   const started = Date.now();
   const failed: number[] = []; // skipped for the rest of this run, so a stuck image can't loop forever
