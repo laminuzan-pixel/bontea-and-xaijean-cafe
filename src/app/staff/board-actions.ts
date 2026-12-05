@@ -1,5 +1,4 @@
 "use server";
-import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { requireStaff } from "@/lib/auth";
 import { attempt } from "@/lib/errors";
@@ -69,6 +68,5 @@ export async function refundSentAction(orderId: number) {
 /** Pause / resume Kiosk orders (story 66); recorded with who did it. */
 export async function setKioskPausedAction(paused: boolean) {
   const me = await requireStaff();
-  await setKioskPaused(db, paused === true, me.staffId, new Date());
-  revalidatePath("/staff", "layout");
+  await setKioskPaused(db, paused === true, me.staffId, new Date()); // the Staff app refreshes its board data itself
 }
