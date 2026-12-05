@@ -4,20 +4,32 @@ import { db } from "@/db/client";
 import { requireStaff } from "@/lib/auth";
 import { attempt } from "@/lib/errors";
 import * as ordering from "@/modules/ordering";
-import { isKioskPaused, setKioskPaused } from "@/modules/shop";
+import { isKioskPaused, kioskStatus, msUntilOpening, setKioskPaused } from "@/modules/shop";
 import { objectStorage } from "@/storage/s3";
 import { staffCard } from "./board/staffCard";
+
+const IDLE_POLL_MS = 30 * 60_000; // longer than Neon's 5-minute scale-to-zero, so the database can sleep
+const MIN_IDLE_POLL_MS = 60_000;
 
 /**
  * The Order board polls this (~3 s). It also runs the 30-minute auto-cancel, so a missed cron run costs nothing
  * (spec: Jobs). Staff-only, unlike the Customer's order page.
+ * `idleMs` is set while the shop is closed by Opening hours and no Order is open: poll that rarely instead, waking
+ * in time for opening.
  */
 export async function boardAction() {
   await requireStaff();
   const now = new Date();
   await ordering.autoCancelExpired(db, now);
-  const [open, done, kioskPaused] = await Promise.all([ordering.openOrders(db), ordering.todaysDoneOrders(db, now), isKioskPaused(db)]);
-  return { now: now.getTime(), kioskPaused, open: open.map(staffCard), done };
+  const [open, done, kioskPaused, status] = await Promise.all([
+    ordering.openOrders(db),
+    ordering.todaysDoneOrders(db, now),
+    isKioskPaused(db),
+    kioskStatus(db, now),
+  ]);
+  const untilOpen = open.length ? null : msUntilOpening(status, now);
+  const idleMs = untilOpen === null ? null : Math.min(IDLE_POLL_MS, Math.max(MIN_IDLE_POLL_MS, untilOpen));
+  return { now: now.getTime(), kioskPaused, idleMs, open: open.map(staffCard), done };
 }
 
 /** A short-lived signed URL for the Payment proof image (private area; Staff only). Null when there is no image. */
