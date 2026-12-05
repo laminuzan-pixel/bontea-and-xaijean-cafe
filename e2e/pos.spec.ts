@@ -46,6 +46,11 @@ test("POS: a Drink opens with the usual choices, one tap adds it, one tap pays, 
   await expect(brewing.getByRole("article", { name: /^Order #\d{3}/ }).getByText("Matcha Latte")).toBeVisible();
   await page.waitForTimeout(7_000); // polls with nothing changed keep the board as it was
   await expect(brewing.getByRole("article", { name: /^Order #\d{3}/ }).getByText("Matcha Latte")).toBeVisible();
+
+  await page.getByRole("button", { name: "Pause Kiosk orders" }).click();
+  await expect(page.getByRole("button", { name: "Kiosk paused · Resume" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Kiosk paused · Resume" }).click();
+  await expect(page.getByRole("button", { name: "Pause Kiosk orders" })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("POS: Staff set Size, Sugar level, Ice level and Add-ons before adding a Drink", async ({ page }) => {
