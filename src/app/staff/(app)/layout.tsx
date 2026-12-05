@@ -11,6 +11,7 @@ import "../staff.css";
 export default async function StaffApp({ children }: { children: React.ReactNode }) {
   const me = await requireStaff();
   const [shop, board] = await Promise.all([getShop(db), boardAction()]);
+  if (!board.changed) throw new Error("boardAction() with no version always reads the Orders");
   return (
     <StaffShell staffName={me.name} shopName={shop.name} initial={board}>
       <CurrentOrderProvider>{children}</CurrentOrderProvider>

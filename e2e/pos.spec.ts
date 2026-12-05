@@ -44,6 +44,8 @@ test("POS: a Drink opens with the usual choices, one tap adds it, one tap pays, 
   await page.getByRole("link", { name: "Order board" }).click();
   const brewing = page.getByRole("region", { name: /^Brewing/ });
   await expect(brewing.getByRole("article", { name: /^Order #\d{3}/ }).getByText("Matcha Latte")).toBeVisible();
+  await page.waitForTimeout(7_000); // polls with nothing changed keep the board as it was
+  await expect(brewing.getByRole("article", { name: /^Order #\d{3}/ }).getByText("Matcha Latte")).toBeVisible();
 });
 
 test("POS: Staff set Size, Sugar level, Ice level and Add-ons before adding a Drink", async ({ page }) => {
