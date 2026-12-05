@@ -414,6 +414,18 @@ describe("Queries", () => {
     await moved(() => ordering.autoCancelExpired(db, clock.now()));
   });
 
+  it("reads several Orders by public token at once, each with its own lines, leaving unknown tokens out", async () => {
+    const a = await cashPickup();
+    const b = await qrPickup();
+    const found = await ordering.ordersByTokens(db, [b.publicToken, "nope", a.publicToken]);
+    expect(Object.fromEntries(found.map((o) => [o.id, o.lines.map((l) => l.drinkName)]))).toEqual({
+      [a.id]: ["Brown Sugar Pearl Milk Tea"],
+      [b.id]: ["Wintermelon Milk Tea"],
+    });
+    expect(found.find((o) => o.id === b.id)!.proof).toMatchObject({ review: "submitted" });
+    expect(await ordering.ordersByTokens(db, [])).toEqual([]);
+  });
+
   it("an unknown public token finds nothing, and the Customer's view never carries the proof's object key", async () => {
     expect(await ordering.orderByToken(db, "nope")).toBeNull();
     const o = await view((await qrPickup()).publicToken);
