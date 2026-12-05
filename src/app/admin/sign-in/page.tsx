@@ -1,6 +1,5 @@
-import { db } from "@/db/client";
 import { strings } from "@/lib/strings";
-import { getShop } from "@/modules/shop";
+import { shopOnce } from "@/lib/shop";
 import { SignInForm } from "./SignInForm";
 import "../../bontea-kiosk.css";
 import "../admin.css";
@@ -11,7 +10,7 @@ const t = strings.admin;
 
 /** Owner sign-in (canvas AdminSignIn): the brand band, then the form on a light sheet. */
 export default async function OwnerSignIn({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const [{ error }, shop] = await Promise.all([searchParams, getShop(db)]);
+  const [{ error }, shop] = await Promise.all([searchParams, shopOnce()]);
   return (
     <div className="k-root ad ad-c ad-signin">
       <div className="k-cq">

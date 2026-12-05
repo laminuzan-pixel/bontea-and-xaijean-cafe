@@ -27,9 +27,10 @@ const toWeek = (rows: { weekday: number; opens: string; closes: string }[]): Day
 
 /** Everything the Admin settings screen and the Kiosk need about the shop. */
 export async function getShop(db: Db) {
-  const b = await theBranch(db);
-  const [[state], hours, deliveryZones, paymentQrs] = await Promise.all([
-    db.select().from(shopState).where(eq(shopState.branchId, b.id)),
+  // One round trip: one Branch for now, so its state row needs no Branch id (like isKioskPaused).
+  const [b, [state], hours, deliveryZones, paymentQrs] = await Promise.all([
+    theBranch(db),
+    db.select().from(shopState).limit(1),
     db.select().from(openingHours),
     db
       .select({ id: deliveryZone.id, name: deliveryZone.name, fee: deliveryZone.fee, minimum: deliveryZone.minimum, active: deliveryZone.active })

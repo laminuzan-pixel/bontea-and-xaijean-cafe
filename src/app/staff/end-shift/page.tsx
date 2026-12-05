@@ -1,9 +1,8 @@
-import { db } from "@/db/client";
 import { requireStaff } from "@/lib/auth";
-import { getShop } from "@/modules/shop";
+import { shopOnce } from "@/lib/shop";
 import { EndShiftForm } from "./EndShiftForm";
 
 export default async function EndShift() {
-  const [me, shop] = await Promise.all([requireStaff(), getShop(db)]);
+  const [me, shop] = await Promise.all([requireStaff(), shopOnce()]);
   return <EndShiftForm staffName={me.name} shopName={shop.name} />;
 }

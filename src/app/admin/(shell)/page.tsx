@@ -7,7 +7,7 @@ import { formatPeso } from "@/lib/money";
 import { strings } from "@/lib/strings";
 import { clock12, manilaClock, manilaDate } from "@/lib/time";
 import * as reports from "@/modules/reports";
-import { getShop } from "@/modules/shop";
+import { shopOnce } from "@/lib/shop";
 import { objectStorage } from "@/storage/s3";
 import { dayLabel, previousRange, rangeLabel, rangeQuery, readRange, type SearchParams } from "../reportParams";
 import { I, Ic } from "./icons";
@@ -40,7 +40,7 @@ export default async function Sales({ searchParams }: { searchParams: Promise<Se
     reports.refunds(db, rg),
     reports.salesByStaff(db, rg),
     reports.shiftSummaries(db, rg),
-    getShop(db),
+    shopOnce(),
     isToday ? reports.needsYou(db) : null,
     prev ? reports.kpis(db, prev) : null,
   ]);

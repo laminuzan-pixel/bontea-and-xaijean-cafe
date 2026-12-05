@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { db } from "@/db/client";
+import { shopOnce } from "@/lib/shop";
 import { strings } from "@/lib/strings";
 import { clock12 } from "@/lib/time";
 import { bestsellers, readMenu } from "@/modules/menu";
-import { getShop, kioskStatus, type KioskStatus } from "@/modules/shop";
+import { kioskStatus, type KioskStatus } from "@/modules/shop";
 import { objectStorage } from "@/storage/s3";
 import { KioskApp } from "./kiosk/KioskApp";
 import { KioskHeader } from "./KioskHeader";
 import "./bontea-kiosk.css";
 
 const k = strings.kiosk;
-const shopOnce = cache(() => getShop(db)); // metadata and page share one read per request
 
 // What Messenger and other apps show for the Kiosk link or QR code. The share image is ./opengraph-image.
 export async function generateMetadata(): Promise<Metadata> {

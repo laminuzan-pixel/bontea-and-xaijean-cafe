@@ -1,9 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { db } from "@/db/client";
 import { strings } from "@/lib/strings";
-import { getShop } from "@/modules/shop";
+import { shopOnce } from "@/lib/shop";
 
 // The Kiosk's share image (link and QR previews in Messenger etc.): the Shared canvas's link preview, in BonTea colours.
 export const size = { width: 1200, height: 630 };
@@ -27,7 +26,7 @@ async function googleFont(family: string, weight: number, text: string) {
 }
 
 export default async function ShareImage() {
-  const { name, address, deliveryZones } = await getShop(db);
+  const { name, address, deliveryZones } = await shopOnce();
   const [head1, head2] = k.shareTagline.split(/(?<=\.) /);
   const chips = [deliveryZones.some((z) => z.active) ? k.pickupOrDeliveryChip : k.pickupChip, k.payChip];
   const allText = [name, address, k.shareTagline, ...chips].join("");

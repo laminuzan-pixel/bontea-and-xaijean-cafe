@@ -6,7 +6,7 @@ import { db } from "@/db/client";
 import { requireStaff } from "@/lib/auth";
 import { strings } from "@/lib/strings";
 import { orderById } from "@/modules/ordering";
-import { getShop } from "@/modules/shop";
+import { shopOnce } from "@/lib/shop";
 
 const s = strings.staff.slip;
 
@@ -15,7 +15,7 @@ export default async function OrderSlipPage({ params }: { params: Promise<{ id: 
   await requireStaff();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
-  const [o, shop] = await Promise.all([orderById(db, id), getShop(db)]);
+  const [o, shop] = await Promise.all([orderById(db, id), shopOnce()]);
   if (!o) notFound();
   return (
     <section className="sa-slip-view" aria-label={s.label(strings.orderNumber(o.orderNumber))}>
