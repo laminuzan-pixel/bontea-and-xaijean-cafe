@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   date,
@@ -235,6 +236,9 @@ export const order = pgTable(
     index("order_date_idx").on(t.orderDate), // reports filter by date
     index("order_status_idx").on(t.status), // Order board and auto-cancel: open Orders are a small slice
     index("order_placed_at_idx").on(t.placedAt), // Bestsellers window
+    index("order_paid_shift_idx").on(t.paidShiftId), // End of shift: cash taken in this Shift
+    index("order_cancelled_shift_idx").on(t.cancelledShiftId), // End of shift: cash handed back in this Shift
+    index("order_refund_due_idx").on(t.placedAt).where(sql`${t.refundStatus} = 'due'`), // Sales "Needs you": a few rows
   ],
 );
 
