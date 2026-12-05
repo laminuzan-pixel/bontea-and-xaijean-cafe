@@ -1,14 +1,14 @@
 import { db } from "@/db/client";
 import { requireStaff } from "@/lib/auth";
 import { readMenu } from "@/modules/menu";
-import { getShop } from "@/modules/shop";
+import { shopOnce } from "@/lib/shop";
 import { objectStorage } from "@/storage/s3";
 import { Pos } from "./Pos";
 
 // Take order: the POS.
 export default async function TakeOrder() {
   await requireStaff();
-  const [menu, shop] = await Promise.all([readMenu(db), getShop(db)]);
+  const [menu, shop] = await Promise.all([readMenu(db), shopOnce()]);
   const url = (key: string | null) => (key ? objectStorage.publicUrl(key) : null);
   return (
     <Pos

@@ -1,8 +1,7 @@
 import { ViewTransition } from "react";
-import { db } from "@/db/client";
 import { requireOwner } from "@/lib/auth";
 import { strings } from "@/lib/strings";
-import { getShop } from "@/modules/shop";
+import { shopOnce } from "@/lib/shop";
 import { AdminNav } from "./AdminNav";
 import "../../bontea-kiosk.css";
 import "../admin.css";
@@ -14,7 +13,7 @@ const t = strings.admin;
 /** The Admin frame (canvas Admin, C · Shop Home): header, nav (pill or dock) and the scrolling page. Pages render inside .ad-page. */
 export default async function AdminShell({ children }: { children: React.ReactNode }) {
   await requireOwner();
-  const shop = await getShop(db);
+  const shop = await shopOnce();
   return (
     <div className="k-root ad ad-c">
       <div className="k-cq">
