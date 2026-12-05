@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { db } from "@/db/client";
+import { shopOnce } from "@/lib/shop";
 import { strings } from "@/lib/strings";
-import { theBranch } from "@/modules/shop";
 import { kioskHeaderAction } from "../kiosk-actions";
 import { KioskHeader } from "../KioskHeader";
 import { YourOrders } from "./YourOrders";
@@ -16,7 +15,7 @@ export const metadata: Metadata = { title: k.yourOrders };
 /** "Your orders" (story 34): the Orders placed or opened on this phone, newest first. The list lives on the phone. */
 export default async function YourOrdersPage() {
   await connection(); // per request, so the open status is current
-  const [header, shop] = await Promise.all([kioskHeaderAction(), theBranch(db)]);
+  const [header, shop] = await Promise.all([kioskHeaderAction(), shopOnce()]);
   return (
     <div className="k-root yo-page">
       <div className="k-cq">

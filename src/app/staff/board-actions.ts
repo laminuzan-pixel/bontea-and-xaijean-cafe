@@ -2,6 +2,7 @@
 import { db } from "@/db/client";
 import { requireStaff } from "@/lib/auth";
 import { attempt } from "@/lib/errors";
+import { shopChanged } from "@/lib/shop";
 import { manilaDate } from "@/lib/time";
 import * as ordering from "@/modules/ordering";
 import { isKioskPaused, kioskStatus, msUntilOpening, setKioskPaused } from "@/modules/shop";
@@ -69,4 +70,5 @@ export async function refundSentAction(orderId: number) {
 export async function setKioskPausedAction(paused: boolean) {
   const me = await requireStaff();
   await setKioskPaused(db, paused === true, me.staffId, new Date()); // the Staff app refreshes its board data itself
+  shopChanged(); // the Kiosk reads the pause from the cached shop settings
 }

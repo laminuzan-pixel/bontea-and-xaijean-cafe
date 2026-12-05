@@ -96,8 +96,11 @@ export type KioskStatus =
 /** Whether the Kiosk takes Orders now; when closed, when it next opens (for the closed screen). */
 export async function kioskStatus(db: Db, now: Date): Promise<KioskStatus> {
   const [rows, [state]] = await Promise.all([db.select().from(openingHours), db.select().from(shopState).limit(1)]);
-  const hours = toWeek(rows);
-  const kioskPaused = state?.kioskPaused ?? false;
+  return statusAt(toWeek(rows), state?.kioskPaused ?? false, now);
+}
+
+/** kioskStatus from Opening hours and the pause flag already in hand (getShop has both). */
+export function statusAt(hours: DayHours[], kioskPaused: boolean, now: Date): KioskStatus {
   const { weekday, time } = manilaClock(now);
   const today = hours[weekday];
   const yesterday = hours[(weekday + 6) % 7];
