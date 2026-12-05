@@ -3,33 +3,34 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { requireStaff } from "@/lib/auth";
 import { attempt } from "@/lib/errors";
+import { manilaDate } from "@/lib/time";
 import * as ordering from "@/modules/ordering";
 import { isKioskPaused, kioskStatus, msUntilOpening, setKioskPaused } from "@/modules/shop";
 import { objectStorage } from "@/storage/s3";
 import { staffCard } from "./board/staffCard";
 
-const IDLE_POLL_MS = 30 * 60_000; // longer than Neon's 5-minute scale-to-zero, so the database can sleep
-const MIN_IDLE_POLL_MS = 60_000;
-
 /**
  * The Order board polls this (~3 s). It also runs the 30-minute auto-cancel, so a missed cron run costs nothing
  * (spec: Jobs). Staff-only, unlike the Customer's order page.
- * `idleMs` is set while the shop is closed by Opening hours and no Order is open: poll that rarely instead, waking
- * in time for opening.
+ * Pass the `version` from the last result: if nothing on the board changed since, the Orders aren't read or sent
+ * again (`changed: false`). `untilOpenMs` is set while the shop is closed by Opening hours (see StaffShell's poll).
  */
-export async function boardAction() {
+export async function boardAction(since?: string) {
   await requireStaff();
   const now = new Date();
-  await ordering.autoCancelExpired(db, now);
-  const [open, done, kioskPaused, status] = await Promise.all([
-    ordering.openOrders(db),
-    ordering.todaysDoneOrders(db, now),
+  // Auto-cancel runs alongside: what it cancels writes Order events, so at worst the next poll shows it.
+  const [, lastEvent, kioskPaused, status] = await Promise.all([
+    ordering.autoCancelExpired(db, now),
+    ordering.lastEventId(db),
     isKioskPaused(db),
     kioskStatus(db, now),
   ]);
-  const untilOpen = open.length ? null : msUntilOpening(status, now);
-  const idleMs = untilOpen === null ? null : Math.min(IDLE_POLL_MS, Math.max(MIN_IDLE_POLL_MS, untilOpen));
-  return { now: now.getTime(), kioskPaused, idleMs, open: open.map(staffCard), done };
+  // Every change the board shows writes an Order event; the date turns Done today over at midnight.
+  const version = `${lastEvent}:${kioskPaused}:${manilaDate(now)}`;
+  const base = { now: now.getTime(), version, kioskPaused, untilOpenMs: msUntilOpening(status, now) };
+  if (since === version) return { ...base, changed: false as const };
+  const [open, done] = await Promise.all([ordering.openOrders(db), ordering.todaysDoneOrders(db, now)]);
+  return { ...base, changed: true as const, open: open.map(staffCard), done };
 }
 
 /** A short-lived signed URL for the Payment proof image (private area; Staff only). Null when there is no image. */

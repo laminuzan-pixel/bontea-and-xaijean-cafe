@@ -15,9 +15,15 @@ import { StaffTabs } from "./StaffTabs";
 const t = strings.staff;
 const b = t.board;
 const POLL_MS = 3_000; // Order board (spec: Platform)
+const IDLE_POLL_MS = 30 * 60_000; // closed with nothing open: longer than Neon's 5-minute scale-to-zero, so it can sleep
+const MIN_IDLE_POLL_MS = 60_000;
 const FLASH_MS = 8_000;
 
-export type BoardData = Awaited<ReturnType<typeof boardAction>>;
+export type BoardData = Extract<Awaited<ReturnType<typeof boardAction>>, { changed: true }>;
+
+/** Every 3 s, except while the shop is closed by Opening hours and no Order is open: then rarely, back in time for opening. */
+const pollMs = (d: BoardData) =>
+  d.open.length || d.untilOpenMs === null ? POLL_MS : Math.min(IDLE_POLL_MS, Math.max(MIN_IDLE_POLL_MS, d.untilOpenMs));
 
 const StaffContext = createContext<{
   board: BoardData;
@@ -66,7 +72,8 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
   }, []);
 
   async function refresh() {
-    const next = await boardAction();
+    const next = await boardAction(data.version);
+    if (!next.changed) return setData((d) => ({ ...d, now: next.now, kioskPaused: next.kioskPaused, untilOpenMs: next.untilOpenMs }));
     const fresh = next.open.filter((o) => !seen.current.has(o.id) && o.channel === "kiosk");
     next.open.forEach((o) => seen.current.add(o.id));
     if (fresh.length && view === "board") {
@@ -82,7 +89,7 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
     }
     setData(next);
   }
-  const online = usePolling(refresh, data.idleMs ?? POLL_MS, true); // closed with nothing open: rarely (see boardAction)
+  const online = usePolling(refresh, pollMs(data), true);
 
   // A tab change shows fresh data at once, and the phone's current-order sheet closes.
   useEffect(() => {
