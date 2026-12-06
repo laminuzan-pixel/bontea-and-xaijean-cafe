@@ -46,12 +46,32 @@ _Avoid_: Dashboard (when meaning the whole area), back office
 
 ## Menu
 
-**Drink**:
-An item on the menu that a Customer can order, with a photo, base price per Size and the Option groups that apply to it.
+**Menu item**:
+Anything on the menu that a Customer can order: a Drink or Food. Has a photo, its own Sizes with a price each, and the Option groups that apply to it.
 _Avoid_: Product, item, SKU
 
+**Drink**:
+A Menu item in a Drinks Category, such as a milk tea or coffee.
+
+**Food**:
+A Menu item in a Food Category, such as a pizza.
+_Avoid_: Meal, dish
+
+**Section**:
+The top level of the menu: Drinks or Food. Every Category belongs to one, and the Kiosk shows Drinks first.
+
+**Category**:
+A group of Menu items in one Section, such as Regular Milktea or Pizza. Whether a Menu item is a Drink or Food comes from its Category.
+
+**Category defaults**:
+The Option groups and Size names a new Menu item in a Category starts with. A starting point only: each Menu item's own settings are what the Kiosk and POS use, until the Owner chooses to apply the defaults to the Category's existing Menu items.
+_Avoid_: Template, preset
+
+**Size**:
+One way a Menu item is sold, with its own name and price, such as "500 ml" or '10" Whole'. Each Menu item has its own Sizes; renaming or repricing one never changes another Menu item.
+
 **Option group**:
-A set of choices defined once and switched on per Drink, such as Size, Sugar level, Ice level or Add-ons.
+A set of choices defined once and switched on per Menu item, such as Sugar level, Ice level or Add-ons. Each is either pick-one or pick-any, and an Option may add to the price.
 _Avoid_: Modifier group, variant
 
 **Option**:
@@ -59,18 +79,18 @@ One choice inside an Option group, such as "50%" or "Less ice". An Option may ad
 _Avoid_: Modifier
 
 **Add-on**:
-An Option from the Add-ons group that adds an ingredient for an extra price, such as cheese foam or pearls.
+An Option from an add-ons group that adds an ingredient for an extra price, such as cheese foam or pearls.
 _Avoid_: Topping, extra
 
 **Bestsellers**:
-The Kiosk's top row: the four Drinks sold most in the last 7 days, plus any Featured Drinks.
+The Kiosk's top row: the four Menu items sold most in the last 7 days, plus any Featured ones.
 
 **Featured**:
-A switch on a Drink that the Owner uses to put it in Bestsellers regardless of sales.
+A switch on a Menu item that the Owner uses to put it in Bestsellers regardless of sales.
 _Avoid_: Pinned, highlighted
 
 **Sold out**:
-A switch on a Drink or Add-on that hides it from ordering until it is switched back. Staff or the Owner can flip it.
+A switch on a Menu item or Option that hides it from ordering until it is switched back. Staff or the Owner can flip it.
 _Avoid_: Out of stock, unavailable
 
 ## Orders
@@ -80,7 +100,7 @@ The physical shop an Order belongs to. There is one for now.
 _Avoid_: Store, location, outlet
 
 **Order**:
-One Customer's purchase of one or more Drinks, placed through the Kiosk or the POS.
+One Customer's purchase of one or more Menu items, placed through the Kiosk or the POS.
 _Avoid_: Transaction, ticket, sale
 
 **Channel**:
@@ -96,8 +116,8 @@ The short number shown to the Customer and called out at the counter, restarting
 _Avoid_: Order ID, ticket number
 
 **Order status**:
-Where an Order is in its life: New → Brewing → Ready → Completed, or Cancelled. Delivery Orders pass through Out for delivery between Ready and Completed.
-_Avoid_: Stage, state (in UI copy)
+Where an Order is in its life: New → Preparing → Ready → Completed, or Cancelled. "Preparing" covers Drinks and Food alike. Delivery Orders pass through Out for delivery between Ready and Completed.
+_Avoid_: Stage, state (in UI copy), Brewing
 
 **Payment status**:
 Whether an Order has been paid: Unpaid or Paid. Tracked apart from Order status; a Kiosk Order stays New until it is Paid. An Unpaid Kiosk Order cancels itself after 30 minutes.

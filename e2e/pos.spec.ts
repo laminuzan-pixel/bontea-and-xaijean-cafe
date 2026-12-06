@@ -33,7 +33,7 @@ const addDrink = async (page: Page, name: RegExp) => {
 };
 
 // The step-count promise (spec stories 44, 49): a walk-in Order takes 3 taps — a Drink, Add to order, then the payment.
-test("POS: a Drink opens with the usual choices, one tap adds it, one tap pays, and it's Brewing on the Order board", async ({ page }) => {
+test("POS: a Drink opens with the usual choices, one tap adds it, one tap pays, and it's Preparing on the Order board", async ({ page }) => {
   await openTill(page, "Ana", "2468");
 
   await addDrink(page, /^Matcha Latte/); // 1–2. a Drink, usual choices
@@ -42,7 +42,7 @@ test("POS: a Drink opens with the usual choices, one tap adds it, one tap pays, 
   await expect(page.getByRole("status").filter({ hasText: /Order #\d{3} paid/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Order board" }).click();
-  const brewing = page.getByRole("region", { name: /^Brewing/ });
+  const brewing = page.getByRole("region", { name: /^Preparing/ });
   await expect(brewing.getByRole("article", { name: /^Order #\d{3}/ }).getByText("Matcha Latte")).toBeVisible();
   await page.waitForTimeout(7_000); // polls with nothing changed keep the board as it was
   await expect(brewing.getByRole("article", { name: /^Order #\d{3}/ }).getByText("Matcha Latte")).toBeVisible();

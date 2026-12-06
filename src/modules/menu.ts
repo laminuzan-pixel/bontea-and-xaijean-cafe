@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { category, drink, drinkOptionGroup, drinkSizePrice, option, optionGroup, order, orderLine } from "@/db/schema";
+import { category, categoryOptionGroup, drink, drinkOptionGroup, drinkSizePrice, option, optionGroup, order, orderLine } from "@/db/schema";
 import { centavos, required, UserError } from "@/lib/errors";
 import { randomToken } from "@/lib/hash";
 import { IMAGE_TYPES, type Storage } from "@/storage";
@@ -62,12 +62,17 @@ export async function saveCategories(db: Db, rows: { id: number | null; name: st
 
 type DrinkDetails = { categoryId: number; name: string; description: string };
 
+/** A new Menu item starts with its Category defaults' Option groups on; its default Size names wait on its Edit page for prices. */
 export async function createDrink(db: Db, d: DrinkDetails): Promise<number> {
-  const [row] = await db
-    .insert(drink)
-    .values({ categoryId: d.categoryId, name: required(d.name), description: d.description.trim() })
-    .returning({ id: drink.id });
-  return row.id;
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(drink)
+      .values({ categoryId: d.categoryId, name: required(d.name), description: d.description.trim() })
+      .returning({ id: drink.id });
+    const groups = await tx.select({ groupId: categoryOptionGroup.groupId }).from(categoryOptionGroup).where(eq(categoryOptionGroup.categoryId, d.categoryId));
+    if (groups.length) await tx.insert(drinkOptionGroup).values(groups.map((g) => ({ drinkId: row.id, groupId: g.groupId })));
+    return row.id;
+  });
 }
 
 export async function updateDrink(db: Db, id: number, d: DrinkDetails) {
@@ -116,25 +121,58 @@ export async function setDrinkOptionGroups(db: Db, drinkId: number, groupIds: nu
   });
 }
 
-/** The Edit Drink page's one Save: details, price per Size and Option groups, all or nothing. */
+/**
+ * The size group new Sizes go in when a Menu item has none yet: the one its Category's other items use (Pizza size for
+ * a pizza), else the first one, made if the shop has none.
+ */
+async function sizeGroupFor(db: Db, drinkId: number): Promise<number> {
+  const [same] = await db
+    .select({ id: option.groupId })
+    .from(drinkSizePrice)
+    .innerJoin(option, eq(option.id, drinkSizePrice.sizeOptionId))
+    .innerJoin(drink, eq(drink.id, drinkSizePrice.drinkId))
+    .where(eq(drink.categoryId, db.select({ c: drink.categoryId }).from(drink).where(eq(drink.id, drinkId))))
+    .limit(1);
+  if (same) return same.id;
+  const [g] = await db.select({ id: optionGroup.id }).from(optionGroup).where(eq(optionGroup.kind, "size")).orderBy(asc(optionGroup.sort), asc(optionGroup.id)).limit(1);
+  return g?.id ?? createOptionGroup(db, { name: "Size", kind: "size", required: true });
+}
+
+/**
+ * The Edit Drink page's one Save: details, Sizes and Option groups, all or nothing. Each Drink owns its Sizes (an Option
+ * in a size group priced only for it), so names and prices here never touch another Drink. `id: null` adds a Size; a
+ * null price drops one. The Drink's size group is switched on for it whenever it has Sizes.
+ */
 export async function saveDrink(
   db: Db,
   id: number,
-  d: DrinkDetails & { prices: { sizeOptionId: number; price: number }[]; groupIds: number[]; sizeNames?: { id: number; name: string }[] },
+  d: DrinkDetails & { sizes: { id: number | null; name: string; price: number | null }[]; groupIds: number[] },
 ) {
   await db.transaction(async (tx) => {
     await updateDrink(tx, id, d);
-    // Size names are shared: renaming one here renames it on every Drink.
-    for (const s of d.sizeNames ?? []) {
-      const [row] = await tx
-        .update(option)
-        .set({ name: required(s.name) })
-        .where(and(eq(option.id, s.id), inArray(option.groupId, tx.select({ id: optionGroup.id }).from(optionGroup).where(eq(optionGroup.kind, "size")))))
-        .returning({ id: option.id });
-      if (!row) throw new UserError("priceNotSize");
+    const own = await tx
+      .select({ id: option.id, groupId: option.groupId })
+      .from(drinkSizePrice)
+      .innerJoin(option, eq(option.id, drinkSizePrice.sizeOptionId))
+      .where(eq(drinkSizePrice.drinkId, id));
+    if (d.sizes.some((s) => s.id !== null && !own.some((o) => o.id === s.id))) throw new UserError("priceNotSize");
+    const kept = d.sizes.filter((s) => s.price !== null);
+    const newGroup = own[0]?.groupId ?? (kept.some((s) => s.id === null) ? await sizeGroupFor(tx, id) : 0);
+
+    await tx.delete(drinkSizePrice).where(eq(drinkSizePrice.drinkId, id));
+    const dropped = own.filter((o) => !kept.some((s) => s.id === o.id)).map((o) => o.id);
+    if (dropped.length) await tx.delete(option).where(inArray(option.id, dropped));
+    const sizeGroups = new Set<number>();
+    for (const [sort, s] of kept.entries()) {
+      const name = required(s.name);
+      const groupId = own.find((o) => o.id === s.id)?.groupId ?? newGroup;
+      let sizeOptionId = s.id;
+      if (sizeOptionId === null) [{ id: sizeOptionId }] = await tx.insert(option).values({ groupId, name, sort }).returning({ id: option.id });
+      else await tx.update(option).set({ name, sort }).where(eq(option.id, sizeOptionId));
+      await tx.insert(drinkSizePrice).values({ drinkId: id, sizeOptionId, price: centavos(s.price!) });
+      sizeGroups.add(groupId);
     }
-    await setDrinkPrices(tx, id, d.prices);
-    await setDrinkOptionGroups(tx, id, d.groupIds);
+    await setDrinkOptionGroups(tx, id, [...new Set([...d.groupIds, ...sizeGroups])]);
   });
 }
 
@@ -203,19 +241,58 @@ export async function setOptionGroupActive(db: Db, id: number, active: boolean) 
   await db.update(optionGroup).set({ active }).where(and(eq(optionGroup.id, id), ne(optionGroup.kind, "size")));
 }
 
+// ── Category defaults ─────────────────────────────────────────────────
+
+/** Saves a Category's defaults: the Option groups (never size groups) and Size names its new Menu items start with. */
+export async function saveCategoryDefaults(db: Db, categoryId: number, d: { groupIds: number[]; sizeNames: string[] }) {
+  const sizeNames = d.sizeNames.map((n) => n.trim()).filter(Boolean);
+  await db.transaction(async (tx) => {
+    if (d.groupIds.length) {
+      const ok = await tx.$count(optionGroup, and(inArray(optionGroup.id, d.groupIds), ne(optionGroup.kind, "size")));
+      if (ok !== new Set(d.groupIds).size) throw new UserError("sizeNotDefault");
+    }
+    const [row] = await tx.update(category).set({ defaultSizes: sizeNames }).where(eq(category.id, categoryId)).returning({ id: category.id });
+    if (!row) throw new UserError("categoryGone");
+    await tx.delete(categoryOptionGroup).where(eq(categoryOptionGroup.categoryId, categoryId));
+    if (d.groupIds.length) await tx.insert(categoryOptionGroup).values([...new Set(d.groupIds)].map((groupId) => ({ categoryId, groupId })));
+  });
+}
+
+/**
+ * Applies a Category's default Option groups to its non-archived Menu items: each ends up with exactly those groups on,
+ * keeping its size group. Sizes and prices are never touched. Returns how many Menu items it changed.
+ */
+export async function applyCategoryDefaults(db: Db, categoryId: number): Promise<number> {
+  return db.transaction(async (tx) => {
+    const m = await ownerMenu(tx);
+    const defaults = m.categoryGroups.filter((x) => x.categoryId === categoryId).map((x) => x.groupId);
+    const sizeGroups = new Set(m.groups.filter((g) => g.kind === "size").map((g) => g.id));
+    let changed = 0;
+    for (const d of m.drinks.filter((x) => x.categoryId === categoryId && !x.archived)) {
+      const on = m.drinkGroups.filter((x) => x.drinkId === d.id).map((x) => x.groupId);
+      const next = [...on.filter((g) => sizeGroups.has(g)), ...defaults];
+      if (next.length === on.length && next.every((g) => on.includes(g))) continue;
+      await setDrinkOptionGroups(tx, d.id, next);
+      changed++;
+    }
+    return changed;
+  });
+}
+
 // ── Reads ─────────────────────────────────────────────────────────────
 
 /** Everything the Admin menu screens edit, archived Drinks included. */
 export async function ownerMenu(db: Db) {
-  const [categories, drinks, groups, options, prices, drinkGroups] = await Promise.all([
+  const [categories, drinks, groups, options, prices, drinkGroups, categoryGroups] = await Promise.all([
     db.select().from(category).orderBy(asc(category.sort), asc(category.id)),
     db.select().from(drink).orderBy(asc(drink.name)),
     db.select().from(optionGroup).orderBy(asc(optionGroup.sort), asc(optionGroup.id)),
     db.select().from(option).orderBy(asc(option.sort), asc(option.id)),
     db.select().from(drinkSizePrice),
     db.select().from(drinkOptionGroup),
+    db.select().from(categoryOptionGroup),
   ]);
-  return { categories, drinks, groups, options, prices, drinkGroups };
+  return { categories, drinks, groups, options, prices, drinkGroups, categoryGroups };
 }
 
 export type MenuDrink = Awaited<ReturnType<typeof readMenu>>["categories"][number]["drinks"][number];

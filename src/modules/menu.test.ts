@@ -164,33 +164,82 @@ describe("Owner edits", () => {
     expect((await menu.ownerMenu(db)).categories.map((x) => x.name)).toEqual(names);
   });
 
-  it("saves a Drink's details, prices and Option groups all or nothing", async () => {
+  it("saves a Drink's details, own Sizes and Option groups all or nothing", async () => {
     const g = await optionGroups();
     const cat = await menu.createCategory(db, "Milk tea");
-    const id = await drinkIn(cat, "Taro", [10000, 12000], g);
     const base = { categoryId: cat, name: "Taro Slush", description: "Icy." };
+    const id = await menu.createDrink(db, { categoryId: cat, name: "Taro", description: "" });
+    const other = await menu.createDrink(db, { categoryId: cat, name: "Okinawa", description: "" });
+    const sizesOf = async (drinkId: number) => {
+      const m = await menu.ownerMenu(db);
+      return m.options.flatMap((o) => m.prices.filter((p) => p.drinkId === drinkId && p.sizeOptionId === o.id).map((p) => ({ id: o.id, name: o.name, price: p.price })));
+    };
 
-    await expect(menu.saveDrink(db, id, { ...base, prices: [{ sizeOptionId: g.pearls, price: 100 }], groupIds: [] })).rejects.toMatchObject({ code: "priceNotSize" });
+    // New Sizes are this Drink's own; its size group switches on with them.
+    await menu.saveDrink(db, id, { ...base, sizes: [{ id: null, name: "Regular", price: 10000 }, { id: null, name: "Large", price: 12000 }, { id: null, name: "", price: null }], groupIds: [g.sugar] });
+    await menu.saveDrink(db, other, { ...base, name: "Okinawa", sizes: [{ id: null, name: "Regular", price: 9000 }], groupIds: [] });
+    const [regular, large] = await sizesOf(id);
+    expect([regular, large].map((x) => [x.name, x.price])).toEqual([["Regular", 10000], ["Large", 12000]]);
     let m = await menu.ownerMenu(db);
-    expect(m.drinks.find((d) => d.id === id)!.name).toBe("Taro");
+    expect(m.drinks.find((d) => d.id === id)!.name).toBe("Taro Slush");
+    expect(m.drinkGroups.filter((x) => x.drinkId === id).map((x) => x.groupId).sort()).toEqual([g.size, g.sugar].sort());
 
-    await menu.saveDrink(db, id, { ...base, prices: [{ sizeOptionId: g.regular, price: 11000 }], groupIds: [g.size] });
+    // Renaming and repricing touch this Drink only; a blank price drops the Size.
+    await menu.saveDrink(db, id, { ...base, sizes: [{ id: regular.id, name: "1 liter", price: 11000 }, { id: large.id, name: "Large", price: null }], groupIds: [] });
+    expect((await sizesOf(id)).map((x) => [x.name, x.price])).toEqual([["1 liter", 11000]]);
+    expect((await sizesOf(other)).map((x) => [x.name, x.price])).toEqual([["Regular", 9000]]);
+    expect((await menu.ownerMenu(db)).options.some((o) => o.id === large.id)).toBe(false);
+
+    // Another Drink's Size, a non-Size Option, a blank name or a bad price rolls the whole Save back.
+    const [theirs] = await sizesOf(other);
+    for (const sizes of [
+      [{ id: theirs.id, name: "Mine", price: 100 }],
+      [{ id: g.pearls, name: "Big", price: 100 }],
+      [{ id: regular.id, name: " ", price: 100 }],
+      [{ id: null, name: "", price: 100 }],
+      [{ id: null, name: "Huge", price: NaN }],
+    ]) {
+      await expect(menu.saveDrink(db, id, { ...base, name: "X", sizes, groupIds: [] })).rejects.toMatchObject({ code: expect.any(String) });
+    }
     m = await menu.ownerMenu(db);
     expect(m.drinks.find((d) => d.id === id)!.name).toBe("Taro Slush");
-    expect(m.prices.filter((p) => p.drinkId === id).map((p) => p.price)).toEqual([11000]);
-    expect(m.drinkGroups.filter((x) => x.drinkId === id).map((x) => x.groupId)).toEqual([g.size]);
+    expect((await sizesOf(id)).map((x) => [x.name, x.price])).toEqual([["1 liter", 11000]]);
+    expect((await sizesOf(other)).map((x) => x.name)).toEqual(["Regular"]);
 
-    // Size names rename the shared Size; a non-Size Option or a blank name rolls the whole Save back.
-    await expect(menu.saveDrink(db, id, { ...base, name: "X", prices: [], groupIds: [], sizeNames: [{ id: g.pearls, name: "Big" }] })).rejects.toMatchObject({ code: "priceNotSize" });
-    await expect(menu.saveDrink(db, id, { ...base, name: "X", prices: [], groupIds: [], sizeNames: [{ id: g.regular, name: " " }] })).rejects.toMatchObject({ code: "nameRequired" });
-    await menu.saveDrink(db, id, { ...base, prices: [{ sizeOptionId: g.regular, price: 11000 }], groupIds: [g.size], sizeNames: [{ id: g.regular, name: "1 liter" }] });
-    m = await menu.ownerMenu(db);
-    expect(m.options.find((o) => o.id === g.regular)!.name).toBe("1 liter");
-    expect(m.options.find((o) => o.id === g.pearls)!.name).toBe("Pearls");
-    expect(m.drinks.find((d) => d.id === id)!.name).toBe("Taro Slush");
+    await expect(menu.updateOptions(db, [{ id: g.pearls, name: "", extraPrice: 0 }])).rejects.toMatchObject({ code: "nameRequired" });
+  });
 
-    await expect(menu.updateOptions(db, [{ id: g.regular, name: "Small", extraPrice: 0 }, { id: g.pearls, name: "", extraPrice: 0 }])).rejects.toMatchObject({ code: "nameRequired" });
-    expect((await menu.ownerMenu(db)).options.find((o) => o.id === g.regular)!.name).toBe("1 liter");
+  it("starts new Menu items from their Category defaults and applies them to existing ones on request", async () => {
+    const g = await optionGroups();
+    const pizza = await menu.createCategory(db, "Pizza");
+    const pizzaSize = await menu.createOptionGroup(db, { name: "Pizza size", kind: "size", required: true });
+    const crust = await menu.createOptionGroup(db, { name: "Crust", kind: "single", required: true });
+    const groupsOf = async (drinkId: number) => (await menu.ownerMenu(db)).drinkGroups.filter((x) => x.drinkId === drinkId).map((x) => x.groupId).sort();
+    const base = { categoryId: pizza, description: "" };
+
+    // A pizza made before any defaults, priced in Pizza size, with Add-ons on.
+    const old = await menu.createDrink(db, { ...base, name: "Hawaiian" });
+    await menu.setDrinkPrices(db, old, [{ sizeOptionId: await menu.addOption(db, pizzaSize, { name: '10" Whole' }), price: 17000 }]);
+    await menu.setDrinkOptionGroups(db, old, [pizzaSize, g.addOns]);
+    const archived = await menu.createDrink(db, { ...base, name: "Old pizza" });
+    await menu.archiveDrink(db, archived);
+
+    await expect(menu.saveCategoryDefaults(db, pizza, { groupIds: [pizzaSize], sizeNames: [] })).rejects.toMatchObject({ code: "sizeNotDefault" });
+    await menu.saveCategoryDefaults(db, pizza, { groupIds: [crust], sizeNames: [' 10" Whole ', "", '10" Slice'] });
+    expect((await menu.ownerMenu(db)).categories.find((c) => c.id === pizza)!.defaultSizes).toEqual(['10" Whole', '10" Slice']);
+
+    // A new pizza starts with Crust on, and its first Sizes go in the Category's size group.
+    const fresh = await menu.createDrink(db, { ...base, name: "Overload" });
+    expect(await groupsOf(fresh)).toEqual([crust]);
+    await menu.saveDrink(db, fresh, { ...base, name: "Overload", sizes: [{ id: null, name: '10" Whole', price: 19500 }], groupIds: [crust] });
+    expect(await groupsOf(fresh)).toEqual([pizzaSize, crust].sort());
+
+    // Apply: each non-archived pizza ends up with exactly the defaults, keeping its size group; prices untouched.
+    expect(await menu.applyCategoryDefaults(db, pizza)).toBe(1); // Overload already matches
+    expect(await groupsOf(old)).toEqual([pizzaSize, crust].sort());
+    expect(await groupsOf(archived)).toEqual([]);
+    expect((await menu.ownerMenu(db)).prices.find((p) => p.drinkId === old)!.price).toBe(17000);
+    expect(await menu.applyCategoryDefaults(db, pizza)).toBe(0);
   });
 
   it("updates a Drink's details and replaces its photo, deleting the old one", async () => {
