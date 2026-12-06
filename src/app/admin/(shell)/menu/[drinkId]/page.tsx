@@ -31,12 +31,11 @@ export default async function EditDrink({
   if (!drink) notFound();
 
   const categoryName = categories.find((c) => c.id === drink.categoryId)?.name ?? "";
-  const priceOf = (sizeOptionId: number) => prices.find((p) => p.drinkId === id && p.sizeOptionId === sizeOptionId)?.price;
   const isOn = (groupId: number) => drinkGroups.some((dg) => dg.drinkId === id && dg.groupId === groupId);
-  // Only this Drink's size groups (e.g. ml for drinks, inches for pizza) plus anything already priced; all of them for a new Drink.
-  const allSizes = options.filter((o) => groups.some((g) => g.kind === "size" && g.id === o.groupId));
-  const ownSizes = allSizes.filter((o) => isOn(o.groupId) || priceOf(o.id) !== undefined);
-  const sizeOptions = ownSizes.length ? ownSizes : allSizes;
+  // This Drink's own Sizes (each priced Size is an Option only this Drink uses), in their saved order.
+  const sizes = options.flatMap((o) => prices.filter((p) => p.drinkId === id && p.sizeOptionId === o.id).map((p) => ({ ...o, price: p.price })));
+  // Blank rows for adding Sizes: two for a Drink with none yet (most have two), else one.
+  const blanks = sizes.length ? ["new-0"] : ["new-0", "new-1"];
   const state = [drink.archived ? m.archived : drink.soldOut ? m.soldOut : m.onSale, drink.featured && m.bestseller].filter(Boolean).join(" · ");
 
   return (
@@ -129,28 +128,28 @@ export default async function EditDrink({
             <h2 className="ad-h2" id="ad-price-h">
               {m.prices}
             </h2>
-            {sizeOptions.length === 0 ? (
-              <p className="ad-help">{m.noSizes}</p>
-            ) : (
-              <>
-                <p className="ad-help">{m.sizesHelp}</p>
-                <div className="ad-price-row">
-                  {sizeOptions.map((o) => {
-                    const price = priceOf(o.id);
-                    return (
-                      <div key={o.id} className="ad-money-field">
-                        <input className="ad-size-name" name={`size-${o.id}`} defaultValue={o.name} required maxLength={200} aria-label={m.sizeName(o.name)} />
-                        <span className="ad-money-in">
-                          <span aria-hidden="true">₱</span>
-                          {/* Blank means "not sold in this Size"; the action parses pesos. */}
-                          <input name={`price-${o.id}`} inputMode="decimal" defaultValue={price === undefined ? "" : pesoInput(price)} aria-label={m.sizePrice(o.name)} />
-                        </span>
-                      </div>
-                    );
-                  })}
+            <p className="ad-help">{m.sizesHelp}</p>
+            <div className="ad-price-row">
+              {sizes.map((o) => (
+                <div key={o.id} className="ad-money-field">
+                  <input className="ad-size-name" name={`size-${o.id}`} defaultValue={o.name} required maxLength={200} aria-label={m.sizeName(o.name)} />
+                  <span className="ad-money-in">
+                    <span aria-hidden="true">₱</span>
+                    {/* Blank means "not sold in this Size"; the action parses pesos. */}
+                    <input name={`price-${o.id}`} inputMode="decimal" defaultValue={pesoInput(o.price)} aria-label={m.sizePrice(o.name)} />
+                  </span>
                 </div>
-              </>
-            )}
+              ))}
+              {blanks.map((k) => (
+                <div key={k} className="ad-money-field">
+                  <input className="ad-size-name" name={`size-${k}`} placeholder={m.newSize} maxLength={200} aria-label={m.newSizeName} />
+                  <span className="ad-money-in">
+                    <span aria-hidden="true">₱</span>
+                    <input name={`price-${k}`} inputMode="decimal" aria-label={m.newSizePrice} />
+                  </span>
+                </div>
+              ))}
+            </div>
           </section>
 
           <section className="ad-card" aria-labelledby="ad-og-h">
@@ -159,7 +158,7 @@ export default async function EditDrink({
             </h2>
             <p className="ad-help">{m.groupsHelp}</p>
             <div className="ad-checks">
-              {groups.map((g) => (
+              {groups.filter((g) => g.kind !== "size").map((g) => (
                 <label key={g.id} className="ad-check">
                   <input type="checkbox" name="groupId" value={g.id} defaultChecked={isOn(g.id)} />
                   <span>

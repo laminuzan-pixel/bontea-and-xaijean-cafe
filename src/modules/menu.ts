@@ -116,25 +116,47 @@ export async function setDrinkOptionGroups(db: Db, drinkId: number, groupIds: nu
   });
 }
 
-/** The Edit Drink page's one Save: details, price per Size and Option groups, all or nothing. */
+/** The size group new Sizes go in when a Drink has none yet: the first one, made if the shop has none. */
+async function defaultSizeGroup(db: Db): Promise<number> {
+  const [g] = await db.select({ id: optionGroup.id }).from(optionGroup).where(eq(optionGroup.kind, "size")).orderBy(asc(optionGroup.sort), asc(optionGroup.id)).limit(1);
+  return g?.id ?? createOptionGroup(db, { name: "Size", kind: "size", required: true });
+}
+
+/**
+ * The Edit Drink page's one Save: details, Sizes and Option groups, all or nothing. Each Drink owns its Sizes (an Option
+ * in a size group priced only for it), so names and prices here never touch another Drink. `id: null` adds a Size; a
+ * null price drops one. The Drink's size group is switched on for it whenever it has Sizes.
+ */
 export async function saveDrink(
   db: Db,
   id: number,
-  d: DrinkDetails & { prices: { sizeOptionId: number; price: number }[]; groupIds: number[]; sizeNames?: { id: number; name: string }[] },
+  d: DrinkDetails & { sizes: { id: number | null; name: string; price: number | null }[]; groupIds: number[] },
 ) {
   await db.transaction(async (tx) => {
     await updateDrink(tx, id, d);
-    // Size names are shared: renaming one here renames it on every Drink.
-    for (const s of d.sizeNames ?? []) {
-      const [row] = await tx
-        .update(option)
-        .set({ name: required(s.name) })
-        .where(and(eq(option.id, s.id), inArray(option.groupId, tx.select({ id: optionGroup.id }).from(optionGroup).where(eq(optionGroup.kind, "size")))))
-        .returning({ id: option.id });
-      if (!row) throw new UserError("priceNotSize");
+    const own = await tx
+      .select({ id: option.id, groupId: option.groupId })
+      .from(drinkSizePrice)
+      .innerJoin(option, eq(option.id, drinkSizePrice.sizeOptionId))
+      .where(eq(drinkSizePrice.drinkId, id));
+    if (d.sizes.some((s) => s.id !== null && !own.some((o) => o.id === s.id))) throw new UserError("priceNotSize");
+    const kept = d.sizes.filter((s) => s.price !== null);
+    const newGroup = own[0]?.groupId ?? (kept.some((s) => s.id === null) ? await defaultSizeGroup(tx) : 0);
+
+    await tx.delete(drinkSizePrice).where(eq(drinkSizePrice.drinkId, id));
+    const dropped = own.filter((o) => !kept.some((s) => s.id === o.id)).map((o) => o.id);
+    if (dropped.length) await tx.delete(option).where(inArray(option.id, dropped));
+    const sizeGroups = new Set<number>();
+    for (const [sort, s] of kept.entries()) {
+      const name = required(s.name);
+      const groupId = own.find((o) => o.id === s.id)?.groupId ?? newGroup;
+      let sizeOptionId = s.id;
+      if (sizeOptionId === null) [{ id: sizeOptionId }] = await tx.insert(option).values({ groupId, name, sort }).returning({ id: option.id });
+      else await tx.update(option).set({ name, sort }).where(eq(option.id, sizeOptionId));
+      await tx.insert(drinkSizePrice).values({ drinkId: id, sizeOptionId, price: centavos(s.price!) });
+      sizeGroups.add(groupId);
     }
-    await setDrinkPrices(tx, id, d.prices);
-    await setDrinkOptionGroups(tx, id, d.groupIds);
+    await setDrinkOptionGroups(tx, id, [...new Set([...d.groupIds, ...sizeGroups])]);
   });
 }
 

@@ -668,8 +668,10 @@ export const strings = {
       uploading: "Uploading…",
       photoError: "Upload failed. Use a JPEG, PNG or WebP under 5 MB.",
       prices: "Price per Size",
-      noSizes: "Define a Size Option group first.",
-      sizesHelp: "Size names are shared, so renaming one changes it on every Drink.",
+      sizesHelp: "Sizes belong to this Drink only. Leave a price blank to remove that Size; fill in a new row to add one.",
+      newSize: "New Size, e.g. 500 ml",
+      newSizeName: "Name of a new Size",
+      newSizePrice: "Price for the new Size",
       sizeName: (name: string) => `Name of the ${name} Size`,
       sizePrice: (name: string) => `Price for ${name}`,
       optionGroups: "Option groups for this Drink",
@@ -730,10 +732,8 @@ export const strings = {
       noOptions: "No Options yet.",
       // Redesign (canvas Admin: Option groups)
       optional: "Optional",
-      pricedPerDrink: "Priced per Drink",
       groupNamePlaceholder: "e.g. Toppings",
       kindChoices: {
-        size: { label: "Size", sub: "Priced per Drink" },
         single: { label: "Pick one", sub: "e.g. Sugar level, Ice" },
         multi: { label: "Pick any", sub: "Add-ons, each with an extra price" },
       },

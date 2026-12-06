@@ -42,26 +42,23 @@ export async function updateDrinkAction(id: number, form: FormData) {
     menu.updateDrink(db, id, { categoryId: num(form, "categoryId"), name: text(form, "name"), description: text(form, "description") }),
   );
 }
-// Inputs are named "price-<sizeOptionId>"; a blank one means "not sold in this Size".
-const sizePrices = (form: FormData) =>
-  [...form.entries()].flatMap(([key, value]) => {
-    const price = key.startsWith("price-") ? parsePeso(String(value)) : null;
-    return price === null ? [] : [{ sizeOptionId: Number(key.slice(6)), price }];
-  });
-export async function setDrinkPricesAction(id: number, form: FormData) {
-  await edit(`/admin/menu/${id}`, () => menu.setDrinkPrices(db, id, sizePrices(form)));
-}
-/** The Edit Drink page's Save bar: details, prices and Option groups together. */
+/**
+ * The Edit Drink page's Save bar: details, Sizes and Option groups together. Sizes come as "size-<key>" (name) and
+ * "price-<key>" pairs, key a Size's id or "new-<n>" for an added one; a blank price means "not sold in this Size".
+ */
 export async function saveDrinkAction(id: number, form: FormData) {
+  const sizes = [...form.keys()].flatMap((key) => {
+    if (!key.startsWith("size-")) return [];
+    const k = key.slice(5);
+    return [{ id: k.startsWith("new-") ? null : Number(k), name: text(form, key), price: parsePeso(text(form, `price-${k}`)) }];
+  });
   await edit(`/admin/menu/${id}`, () =>
     menu.saveDrink(db, id, {
       categoryId: num(form, "categoryId"),
       name: text(form, "name"),
       description: text(form, "description"),
-      prices: sizePrices(form),
+      sizes,
       groupIds: form.getAll("groupId").map(Number),
-      // Inputs named "size-<sizeOptionId>" rename the shared Size.
-      sizeNames: [...form.entries()].flatMap(([key, value]) => (key.startsWith("size-") ? [{ id: Number(key.slice(5)), name: String(value) }] : [])),
     }),
   );
 }
@@ -102,7 +99,7 @@ export async function createOptionGroupAction(form: FormData) {
   await edit("/admin/menu/options", () =>
     menu.createOptionGroup(db, {
       name: text(form, "name"),
-      kind: kind === "size" || kind === "multi" ? kind : "single",
+      kind: kind === "multi" ? kind : "single", // Sizes are set per Drink on its Edit page, not here
       required: form.get("required") === "on",
     }),
   );
