@@ -16,7 +16,9 @@ const FORM = "ad-opts-form";
 export default async function OptionGroups({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   await requireOwner();
   const { error } = await searchParams;
-  const { groups: all, options } = await ownerMenu(db);
+  const { groups: all, options, categories, categoryGroups } = await ownerMenu(db);
+  const defaultIn = (groupId: number) =>
+    categories.filter((c) => categoryGroups.some((x) => x.categoryId === c.id && x.groupId === groupId)).map((c) => c.name).join(", ");
   const groups = all.filter((g) => g.kind !== "size"); // Sizes are set per Drink on its Edit page
 
   return (
@@ -33,7 +35,10 @@ export default async function OptionGroups({ searchParams }: { searchParams: Pro
               <div className="ad-group-head">
                 <div>
                   <h2 className="ad-h2">{g.name}</h2>
-                  <p className="ad-help ad-help-flush">{o.kinds[g.kind]}</p>
+                  <p className="ad-help ad-help-flush">
+                    {o.kinds[g.kind]}
+                    {defaultIn(g.id) && ` · ${o.defaultIn(defaultIn(g.id))}`}
+                  </p>
                 </div>
                 <div className="ad-group-tools">
                   {g.active ? (

@@ -20,9 +20,9 @@ export async function seed(db: Db, ownerSeed: { email: string; password: string 
     const [milkTea, fruitTea, coffee] = await tx
       .insert(s.category)
       .values([
-        { name: "Milk tea", sort: 0 },
-        { name: "Fruit tea", sort: 1 },
-        { name: "Coffee", sort: 2 },
+        { name: "Milk tea", sort: 0, defaultSizes: ["Regular", "Large"] },
+        { name: "Fruit tea", sort: 1, defaultSizes: ["Regular", "Large"] },
+        { name: "Coffee", sort: 2, defaultSizes: ["Regular", "Large"] },
       ])
       .returning();
 
@@ -42,6 +42,11 @@ export async function seed(db: Db, ownerSeed: { email: string; password: string 
       ...opts(sugar.id, ["0%", "25%", "50%", "75%", "100%"]),
       ...opts(ice.id, ["No ice", "Less ice", "Regular ice"]),
       ...opts(addOns.id, ["Pearls", "Cheese foam", "Nata de coco"], [15, 25, 15]),
+    ]);
+
+    await tx.insert(s.categoryOptionGroup).values([
+      ...[milkTea, fruitTea].flatMap((c) => [sugar, ice, addOns].map((g) => ({ categoryId: c.id, groupId: g.id }))),
+      { categoryId: coffee.id, groupId: ice.id },
     ]);
 
     const drinks: { categoryId: number; name: string; description: string; prices: [number, number]; featured?: boolean; groups: number[] }[] = [

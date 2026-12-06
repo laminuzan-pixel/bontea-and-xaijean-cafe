@@ -209,6 +209,39 @@ describe("Owner edits", () => {
     await expect(menu.updateOptions(db, [{ id: g.pearls, name: "", extraPrice: 0 }])).rejects.toMatchObject({ code: "nameRequired" });
   });
 
+  it("starts new Menu items from their Category defaults and applies them to existing ones on request", async () => {
+    const g = await optionGroups();
+    const pizza = await menu.createCategory(db, "Pizza");
+    const pizzaSize = await menu.createOptionGroup(db, { name: "Pizza size", kind: "size", required: true });
+    const crust = await menu.createOptionGroup(db, { name: "Crust", kind: "single", required: true });
+    const groupsOf = async (drinkId: number) => (await menu.ownerMenu(db)).drinkGroups.filter((x) => x.drinkId === drinkId).map((x) => x.groupId).sort();
+    const base = { categoryId: pizza, description: "" };
+
+    // A pizza made before any defaults, priced in Pizza size, with Add-ons on.
+    const old = await menu.createDrink(db, { ...base, name: "Hawaiian" });
+    await menu.setDrinkPrices(db, old, [{ sizeOptionId: await menu.addOption(db, pizzaSize, { name: '10" Whole' }), price: 17000 }]);
+    await menu.setDrinkOptionGroups(db, old, [pizzaSize, g.addOns]);
+    const archived = await menu.createDrink(db, { ...base, name: "Old pizza" });
+    await menu.archiveDrink(db, archived);
+
+    await expect(menu.saveCategoryDefaults(db, pizza, { groupIds: [pizzaSize], sizeNames: [] })).rejects.toMatchObject({ code: "sizeNotDefault" });
+    await menu.saveCategoryDefaults(db, pizza, { groupIds: [crust], sizeNames: [' 10" Whole ', "", '10" Slice'] });
+    expect((await menu.ownerMenu(db)).categories.find((c) => c.id === pizza)!.defaultSizes).toEqual(['10" Whole', '10" Slice']);
+
+    // A new pizza starts with Crust on, and its first Sizes go in the Category's size group.
+    const fresh = await menu.createDrink(db, { ...base, name: "Overload" });
+    expect(await groupsOf(fresh)).toEqual([crust]);
+    await menu.saveDrink(db, fresh, { ...base, name: "Overload", sizes: [{ id: null, name: '10" Whole', price: 19500 }], groupIds: [crust] });
+    expect(await groupsOf(fresh)).toEqual([pizzaSize, crust].sort());
+
+    // Apply: each non-archived pizza ends up with exactly the defaults, keeping its size group; prices untouched.
+    expect(await menu.applyCategoryDefaults(db, pizza)).toBe(1); // Overload already matches
+    expect(await groupsOf(old)).toEqual([pizzaSize, crust].sort());
+    expect(await groupsOf(archived)).toEqual([]);
+    expect((await menu.ownerMenu(db)).prices.find((p) => p.drinkId === old)!.price).toBe(17000);
+    expect(await menu.applyCategoryDefaults(db, pizza)).toBe(0);
+  });
+
   it("updates a Drink's details and replaces its photo, deleting the old one", async () => {
     const storage = fakeStorage();
     const milkTea = await menu.createCategory(db, "Milk tea");

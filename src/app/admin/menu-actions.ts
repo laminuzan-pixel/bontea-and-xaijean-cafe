@@ -28,6 +28,15 @@ export async function saveCategoriesAction(form: FormData) {
   const rows = form.getAll("id").map((id, i) => ({ id: id === "" ? null : Number(id), name: names[i] ?? "", section: sections[i] }));
   await edit("/admin/menu", () => menu.saveCategories(db, rows));
 }
+/** A category's Defaults page: ticked "groupId"s and repeated "sizeName" fields. */
+export async function saveCategoryDefaultsAction(id: number, form: FormData) {
+  await edit(`/admin/menu/categories/${id}`, () =>
+    menu.saveCategoryDefaults(db, id, { groupIds: form.getAll("groupId").map(Number), sizeNames: form.getAll("sizeName").map(String) }),
+  );
+}
+export async function applyCategoryDefaultsAction(id: number) {
+  await edit(`/admin/menu/categories/${id}`, () => menu.applyCategoryDefaults(db, id));
+}
 
 // Drinks
 export async function createDrinkAction(form: FormData) {

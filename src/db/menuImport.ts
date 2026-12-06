@@ -170,6 +170,13 @@ export async function importMenu(db: Db) {
       if (cat) await tx.update(s.category).set({ sort, section }).where(eq(s.category.id, cat.id));
       else [cat] = await tx.insert(s.category).values({ name: c.name, section, sort }).returning();
 
+      // A category first made here gets its Category defaults: the Option groups and Size names its items are given below.
+      if (!(await tx.$count(s.categoryOptionGroup, eq(s.categoryOptionGroup.categoryId, cat.id))) && !cat.defaultSizes.length) {
+        const groups = "items" in c ? [] : [sugar.id, ...(c.ice ? [ice.id] : []), addOns.id];
+        const names = "items" in c ? PIZZA_SIZES : SIZES.slice(0, (c.prices as number[]).length);
+        await tx.update(s.category).set({ defaultSizes: names }).where(eq(s.category.id, cat.id));
+        if (groups.length) await tx.insert(s.categoryOptionGroup).values(groups.map((groupId) => ({ categoryId: cat.id, groupId })));
+      }
       const items =
         "items" in c
           ? c.items.map(([file, name, prices]) => ({ file, name, prices, sizes: PIZZA_SIZES, sizeGroup: pizzaSize.id, groups: [pizzaSize.id] }))

@@ -66,6 +66,8 @@ export const category = pgTable("category", {
   name: text().notNull(),
   section: categorySection().notNull().default("drinks"),
   sort: integer().notNull().default(0),
+  /** Category defaults: the Size names a new Menu item here starts with (prices left blank). */
+  defaultSizes: text().array().notNull().default(sql`'{}'::text[]`),
 });
 
 export const drink = pgTable("drink", {
@@ -119,6 +121,16 @@ export const drinkOptionGroup = pgTable(
     groupId: integer().notNull().references(() => optionGroup.id),
   },
   (t) => [primaryKey({ columns: [t.drinkId, t.groupId] })],
+);
+
+/** Category defaults: an Option group a new Menu item in the Category starts with switched on (never a size group). */
+export const categoryOptionGroup = pgTable(
+  "category_option_group",
+  {
+    categoryId: integer().notNull().references(() => category.id),
+    groupId: integer().notNull().references(() => optionGroup.id),
+  },
+  (t) => [primaryKey({ columns: [t.categoryId, t.groupId] })],
 );
 
 // ── Access ────────────────────────────────────────────────────────────
