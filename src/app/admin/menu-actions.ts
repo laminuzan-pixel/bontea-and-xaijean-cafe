@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { requireOwner } from "@/lib/auth";
 import { ownerEdit as edit } from "./edit";
 import { parsePeso } from "@/lib/money";
+import { menuChanged } from "@/lib/shop";
 import * as menu from "@/modules/menu";
 import { objectStorage } from "@/storage/s3";
 
@@ -91,6 +92,7 @@ export async function drinkPhotoUploadAction(id: number, contentType: string) {
 export async function saveDrinkPhotoAction(id: number, key: string) {
   await requireOwner();
   await menu.setDrinkPhoto(db, objectStorage, id, key);
+  menuChanged();
   revalidatePath("/admin", "layout");
 }
 

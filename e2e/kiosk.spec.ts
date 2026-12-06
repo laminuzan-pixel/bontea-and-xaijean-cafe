@@ -35,4 +35,10 @@ test("Kiosk: pick a Drink → four checkout steps → the order page", async ({ 
   await expect(page).toHaveURL(/\/order\/[\w-]{20,}$/);
   await expect(page.getByText(/^#\d{3}$/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Pay at the counter" })).toBeVisible();
+
+  // "Your orders" reads the Orders saved on this phone in one go, with their Drinks.
+  const no = (await page.getByText(/^#\d{3}$/).textContent())!;
+  await page.goto("/orders");
+  await expect(page.getByText(no).first()).toBeVisible();
+  await expect(page.getByText("Brown Sugar Pearl Milk Tea").first()).toBeVisible();
 });

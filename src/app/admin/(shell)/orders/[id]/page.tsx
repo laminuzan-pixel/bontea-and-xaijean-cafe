@@ -8,7 +8,7 @@ import { requireOwner } from "@/lib/auth";
 import { formatPeso } from "@/lib/money";
 import { strings } from "@/lib/strings";
 import { orderById } from "@/modules/ordering";
-import { getShop } from "@/modules/shop";
+import { shopOnce } from "@/lib/shop";
 import { I, Ic } from "../../icons";
 import "../../../../staff/staff.css";
 
@@ -21,7 +21,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
   await requireOwner();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
-  const [x, shop] = await Promise.all([orderById(db, id), getShop(db)]);
+  const [x, shop] = await Promise.all([orderById(db, id), shopOnce()]);
   if (!x) notFound();
   return (
     <div className="ad-order">

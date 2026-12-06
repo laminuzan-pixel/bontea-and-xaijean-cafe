@@ -35,7 +35,7 @@ const choicesOf = (d: MenuDrink, l: CartLine) =>
 /** POS · Counter intake (stories 44–52): a Drink opens with the usual choices picked, add it, edit lines, Take-out/Dine-in, Senior/PWD, pay in one tap. */
 export function Pos(props: { vatRegistered: boolean; categories: { id: number; name: string; section: Section; drinks: Drink[] }[] }) {
   const drinks = props.categories.flatMap((c) => c.drinks);
-  const { setTicketOpen } = useStaff();
+  const { setTicketOpen, refresh } = useStaff();
   const order = useCurrentOrder();
   const [ticket, setTicket] = order.ticket;
   const [dineIn, setDineIn] = order.dineIn;
@@ -124,6 +124,7 @@ export function Pos(props: { vatRegistered: boolean; categories: { id: number; n
     if (r?.ok) {
       clear();
       setPaid(p.paid(strings.orderNumber(r.value.orderNumber)));
+      refresh().catch(() => {}); // the board may be on its long closed-hours poll; the poll retries on failure
     } else {
       setPayError(errorMessage(r?.error) ?? k.actionFailed);
     }

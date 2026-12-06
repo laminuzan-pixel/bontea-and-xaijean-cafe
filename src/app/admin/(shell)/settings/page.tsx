@@ -1,12 +1,11 @@
-import { db } from "@/db/client";
 import { requireOwner } from "@/lib/auth";
-import { getShop } from "@/modules/shop";
+import { shopOnce } from "@/lib/shop";
 import { objectStorage } from "@/storage/s3";
 import { SettingsForm } from "./SettingsForm";
 
 export default async function Settings() {
   await requireOwner();
-  const shop = await getShop(db);
+  const shop = await shopOnce();
   return (
     <SettingsForm
       shop={{

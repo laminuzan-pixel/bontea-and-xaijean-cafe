@@ -1,18 +1,16 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { cache, Suspense } from "react";
-import { db } from "@/db/client";
+import { Suspense } from "react";
+import { bestsellersOnce, menuOnce, shopOnce } from "@/lib/shop";
 import { strings } from "@/lib/strings";
 import { clock12 } from "@/lib/time";
-import { bestsellers, readMenu } from "@/modules/menu";
-import { getShop, kioskStatus, type KioskStatus } from "@/modules/shop";
+import { statusAt, type KioskStatus } from "@/modules/shop";
 import { objectStorage } from "@/storage/s3";
 import { KioskApp } from "./kiosk/KioskApp";
 import { KioskHeader } from "./KioskHeader";
 import "./bontea-kiosk.css";
 
 const k = strings.kiosk;
-const shopOnce = cache(() => getShop(db)); // metadata and page share one read per request
 
 // What Messenger and other apps show for the Kiosk link or QR code. The share image is ./opengraph-image.
 export async function generateMetadata(): Promise<Metadata> {
@@ -30,10 +28,11 @@ export async function generateMetadata(): Promise<Metadata> {
 // Kiosk (public): the Customer's phone. Rendered per request so hours, pause and Sold out are current.
 export default async function Kiosk() {
   await connection();
-  const now = new Date();
-  // All at once: when closed the menu reads go unused, but an open Kiosk doesn't wait two round trips for it.
-  const [status, shop, menu, bestsellerIds] = await Promise.all([kioskStatus(db, now), shopOnce(), readMenu(db), bestsellers(db, now)]);
+  // All cached (see lib/shop): a scan while closed reads no menu, and usually nothing from the database at all.
+  const shop = await shopOnce();
+  const status = statusAt(shop.hours, shop.kioskPaused, new Date());
   if (!status.accepting) return <KioskClosed shopName={shop.name} address={shop.address} status={status} />;
+  const [menu, bestsellerIds] = await Promise.all([menuOnce(), bestsellersOnce()]);
 
   const url = (key: string | null) => (key ? objectStorage.publicUrl(key) : null);
   return (

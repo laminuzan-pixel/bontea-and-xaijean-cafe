@@ -1,6 +1,6 @@
 // Ordering: every command checks the transition with a conditional update (racing taps can't double-apply),
 // records who acted, and appends an Order event.
-import { and, asc, desc, eq, getTableColumns, inArray, lte, notExists, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, lte, max, notExists, sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "@/db";
 import { deliveryZone, order, orderEvent, orderLine, orderLineOption, paymentProof } from "@/db/schema";
 import { required, UserError } from "@/lib/errors";
@@ -406,6 +406,12 @@ export async function orderByToken(db: Db, publicToken: string): Promise<OrderDe
   return o ?? null;
 }
 
+/** Several Orders by public token ("Your orders" on the Customer's phone), in one read. Unknown tokens are left out. */
+export async function ordersByTokens(db: Db, publicTokens: string[]): Promise<OrderDetails[]> {
+  if (!publicTokens.length) return [];
+  return withDetails(db, await db.select().from(order).where(inArray(order.publicToken, publicTokens)));
+}
+
 /** Today's (Manila) Completed and Cancelled Orders, newest first: just what the board's done list shows (it's polled). */
 export async function todaysDoneOrders(db: Db, now: Date) {
   return db
@@ -413,6 +419,12 @@ export async function todaysDoneOrders(db: Db, now: Date) {
     .from(order)
     .where(and(eq(order.orderDate, manilaDate(now)), inArray(order.status, DONE)))
     .orderBy(desc(order.placedAt), desc(order.id));
+}
+
+/** The newest Order event's id (0 with none). Every Order change writes one, so it tells the board poll whether to read Orders. */
+export async function lastEventId(db: Db): Promise<number> {
+  const [row] = await db.select({ id: max(orderEvent.id) }).from(orderEvent);
+  return row?.id ?? 0;
 }
 
 /** One Order for Staff (Order slip), by id. */

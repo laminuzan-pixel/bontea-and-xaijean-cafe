@@ -44,6 +44,13 @@ test("POS: a Drink opens with the usual choices, one tap adds it, one tap pays, 
   await page.getByRole("link", { name: "Order board" }).click();
   const brewing = page.getByRole("region", { name: /^Brewing/ });
   await expect(brewing.getByRole("article", { name: /^Order #\d{3}/ }).getByText("Matcha Latte")).toBeVisible();
+  await page.waitForTimeout(7_000); // polls with nothing changed keep the board as it was
+  await expect(brewing.getByRole("article", { name: /^Order #\d{3}/ }).getByText("Matcha Latte")).toBeVisible();
+
+  await page.getByRole("button", { name: "Pause Kiosk orders" }).click();
+  await expect(page.getByRole("button", { name: "Kiosk paused · Resume" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Kiosk paused · Resume" }).click();
+  await expect(page.getByRole("button", { name: "Pause Kiosk orders" })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("POS: Staff set Size, Sugar level, Ice level and Add-ons before adding a Drink", async ({ page }) => {
@@ -89,4 +96,39 @@ test("POS: Senior/PWD discount only on the holder's ticked Drink", async ({ page
   await expect(page.getByText("−₱24")).toBeVisible(); // 20% of ₱120 only (shop is non-VAT)
   await page.getByRole("button", { name: "Cash", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: /Order #\d{3} paid/ })).toBeVisible();
+});
+
+// The Kiosk reads the menu and shop settings from a cache (lib/shop), so each change must expire it at once.
+test("Kiosk: an Owner's Sold out and a Staff pause show on the Kiosk at once, and undo the same way", async ({ page, context }) => {
+  await openTill(page, "Eli", "5791");
+  const kiosk = await context.newPage();
+  const wintermelon = (soldOut: boolean) =>
+    kiosk.getByRole("button", { name: soldOut ? /^Wintermelon Milk Tea, from .*, Sold out$/ : /^Wintermelon Milk Tea, from ₱\d+$/ }).first();
+  const reload = async () => {
+    await kiosk.goto("/");
+    await kiosk.getByRole("button", { name: "All", exact: true }).click(); // it opens on Bestsellers
+  };
+  await reload();
+  await expect(wintermelon(false)).toBeVisible();
+
+  const onSale = page.getByRole("switch", { name: "Wintermelon Milk Tea on sale" });
+  await page.goto("/admin/menu");
+  await onSale.click();
+  await expect(onSale).toHaveAttribute("aria-checked", "false");
+  await reload();
+  await expect(wintermelon(true)).toBeVisible();
+  await onSale.click();
+  await expect(onSale).toHaveAttribute("aria-checked", "true");
+  await reload();
+  await expect(wintermelon(false)).toBeVisible();
+
+  await page.goto("/staff");
+  await page.getByRole("button", { name: "Pause Kiosk orders" }).click();
+  await expect(page.getByRole("button", { name: "Kiosk paused · Resume" })).toBeVisible();
+  await kiosk.goto("/");
+  await expect(kiosk.getByRole("heading", { name: "We're catching up" })).toBeVisible();
+  await page.getByRole("button", { name: "Kiosk paused · Resume" }).click();
+  await expect(page.getByRole("button", { name: "Pause Kiosk orders" })).toBeVisible();
+  await reload();
+  await expect(wintermelon(false)).toBeVisible();
 });

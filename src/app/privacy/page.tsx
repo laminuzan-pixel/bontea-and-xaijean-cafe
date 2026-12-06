@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { db } from "@/db/client";
+import { shopOnce } from "@/lib/shop";
 import { strings } from "@/lib/strings";
-import { theBranch } from "@/modules/shop";
 import { kioskHeaderAction } from "../kiosk-actions";
 import { KioskHeader } from "../KioskHeader";
 import "../bontea-kiosk.css";
@@ -19,7 +18,7 @@ const BackIcon = () => (
 
 /** The full privacy notice behind the one-line notice at checkout (Data Privacy Act). Describes what the app actually does. */
 export default async function Privacy() {
-  const [shop, header] = await Promise.all([theBranch(db), kioskHeaderAction()]);
+  const [shop, header] = await Promise.all([shopOnce(), kioskHeaderAction()]);
   return (
     <div className="k-root">
       <div className="k-cq">

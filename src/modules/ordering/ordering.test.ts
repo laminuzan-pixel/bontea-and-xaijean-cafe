@@ -388,6 +388,44 @@ describe("Queries", () => {
     expect(await ordering.todaysDoneOrders(db, clock.now())).toEqual([]);
   });
 
+  it("every change the Order board shows moves the last event id (the board poll skips reading Orders otherwise)", async () => {
+    let last = await ordering.lastEventId(db);
+    expect(last).toBe(0);
+    const moved = async (change: () => Promise<unknown>) => {
+      await change();
+      const next = await ordering.lastEventId(db);
+      expect(next).toBeGreaterThan(last);
+      last = next;
+    };
+    const qr = await qrPickup();
+    await moved(async () => ordering.rejectPaymentProof(db, ana, qr.id, "Blurry", clock.now()));
+    await moved(async () => ordering.submitPaymentProof(db, storage, qr.publicToken, await proof(), clock.now()));
+    await moved(() => ordering.approvePaymentProof(db, ana, qr.id, clock.now()));
+    await moved(() => ordering.advanceOrder(db, ana, qr.id, clock.now()));
+    await moved(() => ordering.staffCancelOrder(db, ana, qr.id, "Out of milk", clock.now()));
+    await moved(() => ordering.markRefundSent(db, ana, qr.id, clock.now()));
+    const cash = await cashPickup();
+    await moved(() => ordering.markPaidCash(db, ana, cash.id, clock.now()));
+    let unpaid = await cashPickup();
+    await moved(() => ordering.customerCancelOrder(db, unpaid.publicToken, clock.now()));
+    await moved(async () => ordering.ringUpCounterOrder(db, ana, { lines: [await line("Matcha Latte")], paymentMethod: "cash", dineIn: false }, clock.now()));
+    await moved(async () => (unpaid = await cashPickup()));
+    clock.advance(minutes(30));
+    await moved(() => ordering.autoCancelExpired(db, clock.now()));
+  });
+
+  it("reads several Orders by public token at once, each with its own lines, leaving unknown tokens out", async () => {
+    const a = await cashPickup();
+    const b = await qrPickup();
+    const found = await ordering.ordersByTokens(db, [b.publicToken, "nope", a.publicToken]);
+    expect(Object.fromEntries(found.map((o) => [o.id, o.lines.map((l) => l.drinkName)]))).toEqual({
+      [a.id]: ["Brown Sugar Pearl Milk Tea"],
+      [b.id]: ["Wintermelon Milk Tea"],
+    });
+    expect(found.find((o) => o.id === b.id)!.proof).toMatchObject({ review: "submitted" });
+    expect(await ordering.ordersByTokens(db, [])).toEqual([]);
+  });
+
   it("an unknown public token finds nothing, and the Customer's view never carries the proof's object key", async () => {
     expect(await ordering.orderByToken(db, "nope")).toBeNull();
     const o = await view((await qrPickup()).publicToken);

@@ -1,9 +1,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { db } from "@/db/client";
 import { COOKIE } from "@/lib/session";
 import { strings } from "@/lib/strings";
-import { getShop } from "@/modules/shop";
+import { shopOnce } from "@/lib/shop";
 import { GateStop, StaffGate } from "../StaffFrame";
 import { PinForm } from "./PinForm";
 
@@ -12,7 +11,7 @@ const t = strings.staff;
 export default async function StaffSignIn({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const jar = await cookies();
   if (!jar.has(COOKIE.device)) redirect("/staff/activate");
-  const [{ error }, shop] = await Promise.all([searchParams, getShop(db)]);
+  const [{ error }, shop] = await Promise.all([searchParams, shopOnce()]);
   const switched = jar.get(COOKIE.switched)?.value;
   return (
     <StaffGate shopName={shop.name}>

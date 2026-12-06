@@ -27,9 +27,10 @@ const toWeek = (rows: { weekday: number; opens: string; closes: string }[]): Day
 
 /** Everything the Admin settings screen and the Kiosk need about the shop. */
 export async function getShop(db: Db) {
-  const b = await theBranch(db);
-  const [[state], hours, deliveryZones, paymentQrs] = await Promise.all([
-    db.select().from(shopState).where(eq(shopState.branchId, b.id)),
+  // One round trip: one Branch for now, so its state row needs no Branch id (like isKioskPaused).
+  const [b, [state], hours, deliveryZones, paymentQrs] = await Promise.all([
+    theBranch(db),
+    db.select().from(shopState).limit(1),
     db.select().from(openingHours),
     db
       .select({ id: deliveryZone.id, name: deliveryZone.name, fee: deliveryZone.fee, minimum: deliveryZone.minimum, active: deliveryZone.active })
@@ -95,8 +96,11 @@ export type KioskStatus =
 /** Whether the Kiosk takes Orders now; when closed, when it next opens (for the closed screen). */
 export async function kioskStatus(db: Db, now: Date): Promise<KioskStatus> {
   const [rows, [state]] = await Promise.all([db.select().from(openingHours), db.select().from(shopState).limit(1)]);
-  const hours = toWeek(rows);
-  const kioskPaused = state?.kioskPaused ?? false;
+  return statusAt(toWeek(rows), state?.kioskPaused ?? false, now);
+}
+
+/** kioskStatus from Opening hours and the pause flag already in hand (getShop has both). */
+export function statusAt(hours: DayHours[], kioskPaused: boolean, now: Date): KioskStatus {
   const { weekday, time } = manilaClock(now);
   const today = hours[weekday];
   const yesterday = hours[(weekday + 6) % 7];
@@ -115,6 +119,22 @@ export async function kioskStatus(db: Db, now: Date): Promise<KioskStatus> {
     return { accepting: false, reason: "closed", nextOpening: null };
   }
   return kioskPaused ? { accepting: false, reason: "paused" } : { accepting: true };
+}
+
+const DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * How long until the shop next opens, when it's closed by Opening hours (Infinity with no hours set).
+ * Null while open or merely paused: Staff are working then.
+ */
+export function msUntilOpening(status: KioskStatus, now: Date): number | null {
+  if (status.accepting || status.reason !== "closed") return null;
+  if (!status.nextOpening) return Infinity;
+  const { daysAhead, opens } = status.nextOpening;
+  const [h, m] = opens.split(":").map(Number);
+  const { time } = manilaClock(now);
+  const sinceMidnight = (Number(time.slice(0, 2)) * 60 + Number(time.slice(3))) * 60_000 + (now.getTime() % 60_000);
+  return daysAhead * DAY_MS + (h * 60 + m) * 60_000 - sinceMidnight;
 }
 
 /** Inside Opening hours and not paused. Placement re-checks this on the server. */

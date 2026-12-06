@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { requireStaff } from "@/lib/auth";
 import { attempt } from "@/lib/errors";
 import { parsePeso } from "@/lib/money";
+import { menuChanged } from "@/lib/shop";
 import * as menu from "@/modules/menu";
 import * as ordering from "@/modules/ordering";
 import { endShift } from "@/modules/shifts";
@@ -21,11 +22,13 @@ export async function ringUpAction(input: ordering.CounterOrderInput) {
 export async function setDrinkSoldOutAction(drinkId: number, soldOut: boolean) {
   await requireStaff();
   await menu.setDrinkSoldOut(db, Number(drinkId), soldOut === true);
+  menuChanged();
   revalidatePath("/staff");
 }
 export async function setOptionSoldOutAction(optionId: number, soldOut: boolean) {
   await requireStaff();
   await menu.setOptionSoldOut(db, Number(optionId), soldOut === true);
+  menuChanged();
   revalidatePath("/staff");
 }
 
