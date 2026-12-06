@@ -273,7 +273,18 @@ function CategoriesDialog({ categories, onClose }: { categories: Category[]; onC
                 <option value="drinks">{strings.kiosk.sectionNames.drinks}</option>
                 <option value="food">{strings.kiosk.sectionNames.food}</option>
               </select>
-              <span className="ad-catedit-n">{c.count === null ? m.newCategory : m.drinkCount(c.count)}</span>
+              <span className="ad-catedit-n">
+                {c.count === null ? (
+                  m.newCategory
+                ) : (
+                  <>
+                    {m.drinkCount(c.count)} ·{" "}
+                    <Link href={`/admin/menu/categories/${c.id}`} aria-label={m.defaultsLabel(c.name)}>
+                      {m.defaults}
+                    </Link>
+                  </>
+                )}
+              </span>
               <span className="ad-catedit-move">
                 <button type="button" className="ad-iconbtn" aria-label={strings.admin.moveUp(c.name)} disabled={i === 0} onClick={() => move(i, i - 1)}>
                   <Svg size={20} d="M12 19V5 M6 11l6-6 6 6" />

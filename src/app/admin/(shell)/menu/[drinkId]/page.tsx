@@ -30,12 +30,14 @@ export default async function EditDrink({
   const drink = drinks.find((d) => d.id === id);
   if (!drink) notFound();
 
-  const categoryName = categories.find((c) => c.id === drink.categoryId)?.name ?? "";
+  const cat = categories.find((c) => c.id === drink.categoryId);
+  const categoryName = cat?.name ?? "";
   const isOn = (groupId: number) => drinkGroups.some((dg) => dg.drinkId === id && dg.groupId === groupId);
   // This Drink's own Sizes (each priced Size is an Option only this Drink uses), in their saved order.
   const sizes = options.flatMap((o) => prices.filter((p) => p.drinkId === id && p.sizeOptionId === o.id).map((p) => ({ ...o, price: p.price })));
-  // Blank rows for adding Sizes: two for a Drink with none yet (most have two), else one.
-  const blanks = sizes.length ? ["new-0"] : ["new-0", "new-1"];
+  // Rows for adding Sizes: a new item gets its category's default Size names (prices blank) plus one blank, else two blanks.
+  const starters = sizes.length ? [""] : cat?.defaultSizes.length ? [...cat.defaultSizes, ""] : ["", ""];
+  const blanks = starters.map((name, i) => ({ key: `new-${i}`, name }));
   const state = [drink.archived ? m.archived : drink.soldOut ? m.soldOut : m.onSale, drink.featured && m.bestseller].filter(Boolean).join(" · ");
 
   return (
@@ -140,12 +142,12 @@ export default async function EditDrink({
                   </span>
                 </div>
               ))}
-              {blanks.map((k) => (
-                <div key={k} className="ad-money-field">
-                  <input className="ad-size-name" name={`size-${k}`} placeholder={m.newSize} maxLength={200} aria-label={m.newSizeName} />
+              {blanks.map(({ key, name }) => (
+                <div key={key} className="ad-money-field">
+                  <input className="ad-size-name" name={`size-${key}`} defaultValue={name} placeholder={m.newSize} maxLength={200} aria-label={name ? m.sizeName(name) : m.newSizeName} />
                   <span className="ad-money-in">
                     <span aria-hidden="true">₱</span>
-                    <input name={`price-${k}`} inputMode="decimal" aria-label={m.newSizePrice} />
+                    <input name={`price-${key}`} inputMode="decimal" aria-label={name ? m.sizePrice(name) : m.newSizePrice} />
                   </span>
                 </div>
               ))}

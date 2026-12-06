@@ -48,7 +48,7 @@ export function Badge({ tone, dot, className, children }: { tone?: Tone; dot?: b
 
 const STATUS: Record<string, [Tone, string]> = {
   new: ["honey", "New"],
-  brewing: ["forest", "Brewing"],
+  brewing: ["forest", "Preparing"],
   ready: ["lime", "Ready"],
   out_for_delivery: ["sky", "Out for delivery"],
   completed: ["neutral", "Completed"],
