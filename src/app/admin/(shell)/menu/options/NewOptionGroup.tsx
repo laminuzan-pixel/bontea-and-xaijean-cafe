@@ -40,7 +40,7 @@ export function NewOptionGroup({ groupCount }: { groupCount: number }) {
           <TextField label={o.groupName} name="name" placeholder={o.groupNamePlaceholder} required maxLength={200} autoComplete="off" />
           <fieldset className="ad-radios">
             <legend>{o.kind}</legend>
-            {(["size", "single", "multi"] as const).map((k) => (
+            {(["single", "multi"] as const).map((k) => (
               <label key={k} className="ad-radio">
                 <input type="radio" name="kind" value={k} defaultChecked={k === "single"} />
                 <span>

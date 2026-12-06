@@ -38,7 +38,6 @@ export async function seed(db: Db, ownerSeed: { email: string; password: string 
 
     const opts = (groupId: number, names: string[], extra: number[] = []) =>
       names.map((name, i) => ({ groupId, name, sort: i, extraPrice: peso(extra[i] ?? 0) }));
-    const [regular, large] = await tx.insert(s.option).values(opts(size.id, ["Regular", "Large"])).returning();
     await tx.insert(s.option).values([
       ...opts(sugar.id, ["0%", "25%", "50%", "75%", "100%"]),
       ...opts(ice.id, ["No ice", "Less ice", "Regular ice"]),
@@ -57,10 +56,9 @@ export async function seed(db: Db, ownerSeed: { email: string; password: string 
         .insert(s.drink)
         .values({ categoryId: d.categoryId, name: d.name, description: d.description, featured: d.featured ?? false })
         .returning();
-      await tx.insert(s.drinkSizePrice).values([
-        { drinkId: row.id, sizeOptionId: regular.id, price: peso(d.prices[0]) },
-        { drinkId: row.id, sizeOptionId: large.id, price: peso(d.prices[1]) },
-      ]);
+      // Each Drink owns its Sizes.
+      const sizes = await tx.insert(s.option).values(opts(size.id, ["Regular", "Large"])).returning();
+      await tx.insert(s.drinkSizePrice).values(sizes.map((o, i) => ({ drinkId: row.id, sizeOptionId: o.id, price: peso(d.prices[i]) })));
       await tx.insert(s.drinkOptionGroup).values(d.groups.map((groupId) => ({ drinkId: row.id, groupId })));
     }
 

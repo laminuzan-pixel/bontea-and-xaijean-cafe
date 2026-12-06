@@ -153,8 +153,6 @@ export async function importMenu(db: Db) {
     const ice = await group(tx, "Ice level", "single", true, 2);
     const addOns = await group(tx, "Add-ons", "multi", false, 3);
     const pizzaSize = await group(tx, "Pizza size", "size", true, 4);
-    const sizeIds = await options(tx, size.id, SIZES, 0);
-    const pizzaSizeIds = await options(tx, pizzaSize.id, PIZZA_SIZES, 0);
     if (!(await tx.$count(s.option, eq(s.option.groupId, sugar.id)))) await options(tx, sugar.id, ["0%", "25%", "50%", "75%", "100%"], 0);
     if (!(await tx.$count(s.option, eq(s.option.groupId, ice.id)))) await options(tx, ice.id, ["No ice", "Less ice", "Regular ice"], 0);
     await options(tx, addOns.id, ADD_ONS, ADD_ON_PRICE);
@@ -174,19 +172,21 @@ export async function importMenu(db: Db) {
 
       const items =
         "items" in c
-          ? c.items.map(([file, name, prices]) => ({ file, name, prices, sizes: pizzaSizeIds, groups: [pizzaSize.id] }))
+          ? c.items.map(([file, name, prices]) => ({ file, name, prices, sizes: PIZZA_SIZES, sizeGroup: pizzaSize.id, groups: [pizzaSize.id] }))
           : c.drinks.map(([file, name]) => ({
-              file, name, prices: c.prices as number[], sizes: sizeIds,
+              file, name, prices: c.prices as number[], sizes: SIZES, sizeGroup: size.id,
               groups: [size.id, sugar.id, ...(c.ice ? [ice.id] : []), addOns.id],
             }));
-      for (const { file, name, prices, sizes, groups } of items) {
+      for (const { file, name, prices, sizes, sizeGroup, groups } of items) {
         let [d] = await tx
           .select()
           .from(s.drink)
           .where(and(eq(s.drink.categoryId, cat.id), eq(s.drink.name, name), eq(s.drink.archived, false)));
         if (!d) {
           [d] = await tx.insert(s.drink).values({ categoryId: cat.id, name }).returning();
-          await tx.insert(s.drinkSizePrice).values(prices.map((p, i) => ({ drinkId: d.id, sizeOptionId: sizes[i], price: peso(p) })));
+          // Each Drink owns its Sizes, so the Owner can rename or reprice them per Drink.
+          const own = await tx.insert(s.option).values(prices.map((_, i) => ({ groupId: sizeGroup, name: sizes[i], sort: i }))).returning();
+          await tx.insert(s.drinkSizePrice).values(own.map((o, i) => ({ drinkId: d.id, sizeOptionId: o.id, price: peso(prices[i]) })));
           await tx.insert(s.drinkOptionGroup).values(groups.map((groupId) => ({ drinkId: d.id, groupId })));
         }
         out.push({ id: d.id, folder: c.folder, file, name, photoKey: d.photoKey });

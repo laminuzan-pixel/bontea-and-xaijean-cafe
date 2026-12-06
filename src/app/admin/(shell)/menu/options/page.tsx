@@ -16,11 +16,12 @@ const FORM = "ad-opts-form";
 export default async function OptionGroups({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   await requireOwner();
   const { error } = await searchParams;
-  const { groups, options } = await ownerMenu(db);
+  const { groups: all, options } = await ownerMenu(db);
+  const groups = all.filter((g) => g.kind !== "size"); // Sizes are set per Drink on its Edit page
 
   return (
     <div className="ad-form-page">
-      <NewOptionGroup groupCount={groups.length} />
+      <NewOptionGroup groupCount={all.length} />
       <FormError code={error} />
       {/* Every Option's name and price belongs to this one form (form attribute), saved by the Save bar. */}
       <form id={FORM} action={saveOptionsAction} />
@@ -40,13 +41,11 @@ export default async function OptionGroups({ searchParams }: { searchParams: Pro
                   ) : (
                     <span className="ad-chip ad-chip-off">{o.groupOff}</span>
                   )}
-                  {g.kind !== "size" && (
-                    <form action={setOptionGroupActiveAction.bind(null, g.id, !g.active)}>
-                      <button type="submit" className="ad-switch" role="switch" aria-checked={g.active} aria-label={o.groupOnLabel(g.name)}>
-                        <span />
-                      </button>
-                    </form>
-                  )}
+                  <form action={setOptionGroupActiveAction.bind(null, g.id, !g.active)}>
+                    <button type="submit" className="ad-switch" role="switch" aria-checked={g.active} aria-label={o.groupOnLabel(g.name)}>
+                      <span />
+                    </button>
+                  </form>
                 </div>
               </div>
               {!g.active && <p className="ad-help ad-group-off-help">{o.groupOffHelp}</p>}
@@ -58,15 +57,11 @@ export default async function OptionGroups({ searchParams }: { searchParams: Pro
                       <span className="ad-vh">{o.optionName}</span>
                       <input form={FORM} name={`name-${opt.id}`} defaultValue={opt.name} required maxLength={200} />
                     </label>
-                    {g.kind === "size" ? (
-                      <span className="ad-opt-note">{o.pricedPerDrink}</span>
-                    ) : (
-                      <label className="ad-opt-price">
-                        <span className="ad-vh">{o.priceLabel(opt.name)}</span>
-                        <span aria-hidden="true">+₱</span>
-                        <input form={FORM} name={`price-${opt.id}`} inputMode="decimal" defaultValue={pesoInput(opt.extraPrice)} />
-                      </label>
-                    )}
+                    <label className="ad-opt-price">
+                      <span className="ad-vh">{o.priceLabel(opt.name)}</span>
+                      <span aria-hidden="true">+₱</span>
+                      <input form={FORM} name={`price-${opt.id}`} inputMode="decimal" defaultValue={pesoInput(opt.extraPrice)} />
+                    </label>
                     <form action={setOptionSoldOutAction.bind(null, opt.id, !opt.soldOut)}>
                       <button type="submit" className="ad-switch" role="switch" aria-checked={!opt.soldOut} aria-label={t.menu.onSaleLabel(opt.name)}>
                         <span />
