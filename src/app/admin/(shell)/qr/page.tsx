@@ -1,10 +1,9 @@
 import { headers } from "next/headers";
 import QRCode from "qrcode";
 import { Notice } from "@/app/bontea/ds";
-import { db } from "@/db/client";
 import { requireOwner } from "@/lib/auth";
+import { shopOnce } from "@/lib/shop";
 import { strings } from "@/lib/strings";
-import { theBranch } from "@/modules/shop";
 import { I, Ic } from "../icons";
 import { isLocal, kioskUrl } from "./kioskUrl";
 import { PrintButton } from "./PrintButton";
@@ -15,7 +14,7 @@ const q = strings.admin.kioskQr;
 export default async function KioskQr() {
   await requireOwner();
   const h = await headers();
-  const [shop, url] = [await theBranch(db), kioskUrl(process.env.SITE_URL, h.get("x-forwarded-host") ?? h.get("host"), h.get("x-forwarded-proto"))];
+  const [shop, url] = [await shopOnce(), kioskUrl(process.env.SITE_URL, h.get("x-forwarded-host") ?? h.get("host"), h.get("x-forwarded-proto"))];
   const head = (
     <div className="ad-head">
       <div className="ad-head-txt">
