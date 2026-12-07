@@ -158,7 +158,7 @@ A payment the Customer makes by scanning the shop's e-wallet QR code and sending
 _Avoid_: GCash payment, online payment
 
 **Payment proof**:
-The screenshot of a QR transfer that the Customer uploads with the Order. Staff approve it (the Order becomes Paid) or reject it with a reason (the Customer can upload again).
+The screenshot of a QR transfer that the Customer uploads with the Order. Staff approve it (the Order becomes Paid) or reject it with a reason (the Customer can upload again). Only the latest upload is kept. Once reviewed, Staff and the Owner can still look at it (but not review it again) until it is deleted, 30 days after the Order is done.
 _Avoid_: Receipt (in UI copy), screenshot
 
 ## Shop operations
