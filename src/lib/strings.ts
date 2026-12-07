@@ -321,6 +321,7 @@ export const strings = {
     signInTitle: "Owner sign-in",
     email: "Email",
     password: "Password",
+    showPassword: "Show password",
     signIn: "Sign in",
     signOut: "Sign out",
     wrongPassword: "That email and password don't match.",
