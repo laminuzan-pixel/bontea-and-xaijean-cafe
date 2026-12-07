@@ -40,7 +40,7 @@ a.bt-btn-ghost { color: var(--ink) !important; }
 .k-search input::placeholder { color: var(--ink-muted); }
 .k-search input:focus-visible { border-color: var(--forest); }
 
-.k-pill { display: inline-flex; align-items: center; gap: var(--space-2); height: var(--target-kiosk); padding: 0 var(--space-5); border-radius: var(--radius-full); border: 1.5px solid var(--line-strong); background: var(--surface-raised); color: var(--ink) !important; font: inherit; font-weight: 600; font-size: 15px; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.k-pill { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: var(--space-2); height: var(--target-kiosk); padding: 0 var(--space-5); border-radius: var(--radius-full); border: 1.5px solid var(--line-strong); background: var(--surface-raised); color: var(--ink) !important; font: inherit; font-weight: 600; font-size: 15px; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .k-pill:hover { background: var(--surface-sunken); }
 .k-back { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target-kiosk); font-weight: 600; font-size: 16px; text-decoration: none; }
 .k-scroller { display: flex; gap: var(--space-2); overflow-x: auto; scrollbar-width: none; padding-block: var(--space-3); }
