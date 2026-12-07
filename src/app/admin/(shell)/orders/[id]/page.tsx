@@ -10,6 +10,7 @@ import { strings } from "@/lib/strings";
 import { orderById } from "@/modules/ordering";
 import { shopOnce } from "@/lib/shop";
 import { I, Ic } from "../../icons";
+import { ProofButton } from "./ProofButton";
 import "../../../../staff/staff.css";
 
 const o = strings.admin.ordersPage;
@@ -56,6 +57,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
                 </div>
               )}
             </dl>
+            {x.proof && <ProofButton orderId={x.id} orderNo={strings.orderNumber(x.orderNumber)} total={x.total} />}
           </div>
           {x.refundStatus === "due" && (
             <div className="ad-card ad-orefund">
