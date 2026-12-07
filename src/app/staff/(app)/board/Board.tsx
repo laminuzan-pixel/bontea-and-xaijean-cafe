@@ -209,14 +209,14 @@ export function Board() {
             <strong>{formatPeso(target.total)}</strong>
           </div>
           {v.submitted && (
-            <>
-              <Button variant="ghost" onClick={() => openProof(target.id)}>
-                {b.viewProof}
-              </Button>
-              <Button variant="ghost" className="sa-act-danger" onClick={() => show("reject", target.id)}>
-                {b.reject}
-              </Button>
-            </>
+            <Button variant="ghost" className="sa-act-danger" onClick={() => show("reject", target.id)}>
+              {b.reject}
+            </Button>
+          )}
+          {target.proof && (
+            <Button variant="ghost" onClick={() => openProof(target.id)}>
+              {b.viewProof}
+            </Button>
           )}
           <a className="bt-btn bt-btn-ghost" href={`/staff/slip/${target.id}`}>
             {b.slip}
@@ -250,12 +250,16 @@ export function Board() {
             <span className="k-muted">{b.totalToMatch}</span>
             <strong>{formatPeso(target.total)}</strong>
           </div>
-          <Button className="sa-main-act" disabled={proofUrl === undefined || busy === target.id} onClick={() => run(target.id, () => approveProofAction(target.id))}>
-            {b.approve}
-          </Button>
-          <Button variant="ghost" className="sa-act-danger" onClick={() => show("reject", target.id)}>
-            {b.reject}
-          </Button>
+          {v.submitted && (
+            <>
+              <Button className="sa-main-act" disabled={proofUrl === undefined || busy === target.id} onClick={() => run(target.id, () => approveProofAction(target.id))}>
+                {b.approve}
+              </Button>
+              <Button variant="ghost" className="sa-act-danger" onClick={() => show("reject", target.id)}>
+                {b.reject}
+              </Button>
+            </>
+          )}
         </Dialog>
       )}
 
