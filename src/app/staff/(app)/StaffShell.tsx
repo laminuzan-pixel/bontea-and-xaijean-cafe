@@ -40,8 +40,8 @@ export function useStaff() {
 
 /**
  * The Staff app frame on both tabs. It polls the Order board data (open Orders, Done today, Kiosk paused) so the tab
- * count, Refund due dot and pause state stay live; the Order board reads the same data. New Kiosk Orders chime and
- * flash only while the Order board is showing.
+ * count, Refund due dot and pause state stay live; the Order board reads the same data. New Kiosk Orders (anything
+ * Staff didn't ring up) chime and show a toast on every tab, and flash on the Order board.
  */
 export function StaffShell(props: { staffName: string; shopName: string; initial: BoardData; children: React.ReactNode }) {
   const path = usePathname();
@@ -76,7 +76,7 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
     if (!next.changed) return setData((d) => ({ ...d, now: next.now, kioskPaused: next.kioskPaused, untilOpenMs: next.untilOpenMs }));
     const fresh = next.open.filter((o) => !seen.current.has(o.id) && o.channel === "kiosk");
     next.open.forEach((o) => seen.current.add(o.id));
-    if (fresh.length && view === "board") {
+    if (fresh.length) {
       const ids = fresh.map((o) => o.id);
       const text = fresh.map((o) => b.newKiosk(strings.orderNumber(o.orderNumber))).join(". ");
       sound.chime();
@@ -157,15 +157,7 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
                     <span>{strings.offline}</span>
                   </div>
                 )}
-                {view === "board" && arrived && (
-                  <div className="sa-alert sa-alert-new">
-                    <svg className="k-i" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M6 10a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7 M10 21h4" />
-                    </svg>
-                    <span>{arrived}</span>
-                  </div>
-                )}
-                {view === "board" && !sound.on && (
+                {!sound.on && (
                   <div className="sa-alert sa-alert-sound">
                     <svg className="k-i" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M4 9v6h4l5 4V5L8 9Z M17 9a4 4 0 0 1 0 6" />
@@ -179,6 +171,17 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
             </div>
           </div>
           <div ref={setHost} />
+          {/* After the dialog host, so a new-order toast shows above an open dialog too */}
+          <div aria-live="assertive">
+            {arrived && (
+              <div className="sa-alert sa-alert-new sa-toast">
+                <svg className="k-i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 10a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7 M10 21h4" />
+                </svg>
+                <span>{arrived}</span>
+              </div>
+            )}
+          </div>
         </div>
 
         {dialog === "staff" && (

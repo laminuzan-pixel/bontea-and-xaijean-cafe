@@ -347,6 +347,8 @@
 .sa-alert span { min-width: 0; }
 .sa-alert-offline { background: var(--honey-soft); color: var(--honey); }
 .sa-alert-new { background: var(--lime); color: var(--ink); }
+/* Floats over every tab, below the header so the tabs stay visible; taps go through it */
+.sa-toast { position: fixed; z-index: 110; top: calc(72px + var(--space-3)); pointer-events: none; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 2 * var(--space-4)); margin: 0; box-shadow: var(--shadow-lg); animation: m-drop var(--dur-base) var(--ease-out); }
 .sa-alert-sound { background: var(--forest-soft); color: var(--forest); }
 .sa-note-error { color: var(--danger); font-weight: 600; }
 .sa-saving { display: flex; align-items: center; justify-content: center; gap: var(--space-2); margin: 0; color: var(--forest); font-size: 15px; font-weight: 600; }
@@ -396,14 +398,14 @@
 
 /* Printing: paper only, all black, at receipt width */
 .sa-print .sa-app { display: block; height: auto; min-height: 100vh; background: #ffffff; }
-.sa-print .sa-brand, .sa-print .sa-tabs, .sa-print .sa-tools, .sa-print .sa-alerts, .sa-print .sa-slip-bar { display: none !important; }
+.sa-print .sa-brand, .sa-print .sa-tabs, .sa-print .sa-tools, .sa-print .sa-alerts, .sa-print .sa-toast, .sa-print .sa-slip-bar { display: none !important; }
 .sa-print .sa-main, .sa-print .sa-slip-view { display: block; overflow: visible; padding: 0; border-radius: 0; background: #ffffff; }
 .sa-print .sa-paper { max-width: 302px; padding: 12px; border: 0; box-shadow: none; color: #000000; }
 .sa-print .sa-paper-head span, .sa-print .sa-paper-opts { color: #000000; }
 .sa-print .sa-paper-head img { filter: grayscale(1); }
 @media print {
   .sa.k-root { overflow: visible; background: #ffffff; }
-  .sa .sa-brand, .sa .sa-tabs, .sa .sa-tools, .sa .sa-alerts, .sa .sa-slip-bar { display: none !important; }
+  .sa .sa-brand, .sa .sa-tabs, .sa .sa-tools, .sa .sa-alerts, .sa .sa-toast, .sa .sa-slip-bar { display: none !important; }
   .sa .sa-app, .sa .sa-main, .sa .sa-slip-view { display: block; height: auto; overflow: visible; padding: 0; background: #ffffff; }
   .sa .sa-paper { max-width: 80mm; border: 0; box-shadow: none; color: #000000; }
   .sa .sa-paper-head span, .sa .sa-paper-opts { color: #000000; }
