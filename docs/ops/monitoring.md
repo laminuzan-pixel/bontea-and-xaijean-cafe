@@ -23,9 +23,10 @@ monitor (for example a free "healthchecks"-style service) that alerts when a pin
 
 ## Neon compute after the first week (ADR 0001)
 
-Polling keeps the database awake while the shop is open: each Order board polls every 3 seconds, each open Customer
-order page every 5 seconds. One board tablet alone is about 20 requests a minute, roughly 13,000 over an 11-hour day,
-so Neon's compute won't scale to zero during opening hours.
+Polling keeps the database awake while the shop is open: each Order board polls every 5 seconds, each open Customer
+order page every 5 seconds. One board tablet alone is about 12 requests a minute, roughly 8,000 over an 11-hour day,
+so Neon's compute won't scale to zero during opening hours. Outside them the board waits until
+opening (or a tap), so the compute can sleep overnight.
 
 After the first full week of trading:
 
@@ -33,5 +34,5 @@ After the first full week of trading:
 2. Multiply the week by ~4.3 and compare with the plan's monthly compute allowance.
 3. If it's over or close: lower the autoscaling maximum, close Order board tabs on tablets that aren't in use (polling
    stops when a tab is hidden), or move to the next plan. Raising the board's poll interval in
-   `src/app/staff/(app)/board/Board.tsx` (`POLL_MS`) trades freshness for compute.
+   `src/app/staff/(app)/StaffShell.tsx` (`POLL_MS`) trades freshness for compute.
 4. Record the numbers in the TASKLIST progress log.

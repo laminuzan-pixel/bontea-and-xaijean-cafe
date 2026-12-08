@@ -14,16 +14,18 @@ import { StaffTabs } from "./StaffTabs";
 
 const t = strings.staff;
 const b = t.board;
-const POLL_MS = 3_000; // Order board (spec: Platform)
-const IDLE_POLL_MS = 30 * 60_000; // closed with nothing open: longer than Neon's 5-minute scale-to-zero, so it can sleep
-const MIN_IDLE_POLL_MS = 60_000;
+const POLL_MS = 5_000; // Order board (spec: Platform)
+const MAX_IDLE_POLL_MS = 24 * 60 * 60_000; // browser timers can't wait past ~24 days; a closed day checks once a day
 const FLASH_MS = 8_000;
 
 export type BoardData = Extract<Awaited<ReturnType<typeof boardAction>>, { changed: true }>;
 
-/** Every 3 s, except while the shop is closed by Opening hours and no Order is open: then rarely, back in time for opening. */
-const pollMs = (d: BoardData) =>
-  d.open.length || d.untilOpenMs === null ? POLL_MS : Math.min(IDLE_POLL_MS, Math.max(MIN_IDLE_POLL_MS, d.untilOpenMs));
+/**
+ * Every 5 s, except while the shop is closed by Opening hours: then not at all until just after opening, even with
+ * Orders still open, so Neon's compute can sleep overnight (ADR 0001). No Kiosk Order can arrive while closed, and a
+ * tap or a Staff action still refreshes the board.
+ */
+const pollMs = (d: BoardData) => (d.untilOpenMs === null ? POLL_MS : Math.min(MAX_IDLE_POLL_MS, d.untilOpenMs + 1_000));
 
 const StaffContext = createContext<{
   board: BoardData;
@@ -91,6 +93,15 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
   }
   const online = usePolling(refresh, pollMs(data), true);
 
+  // Asleep until opening: any tap wakes the board, in case the Owner moved Opening hours earlier overnight.
+  const asleep = pollMs(data) !== POLL_MS;
+  useEffect(() => {
+    if (!asleep) return;
+    const wake = () => void refresh().catch(() => {});
+    window.addEventListener("click", wake);
+    return () => window.removeEventListener("click", wake);
+  }, [asleep]);
+
   // A tab change shows fresh data at once, and the phone's current-order sheet closes.
   useEffect(() => {
     setTicketOpen(false);
@@ -121,6 +132,7 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
                   <strong>{props.shopName}</strong>
                   <span>{t.tabs.label}</span>
                 </span>
+                <img className="sa-brand-xj" src="/logo-xaijean.png" alt="" width={44} height={44} />
               </header>
 
               <StaffTabs view={view} openCount={data.open.length} />

@@ -279,6 +279,8 @@
 
 /* The header holds two tabs and three tools; the shop name shows only where they all fit beside it */
 @container page (min-width: 768px) and (max-width: 1279px) { .sa-a .sa-brand-txt { display: none; } }
+/* Portrait tablets: the tabs and tools fill the row, so only the BonTea logo fits beside them */
+@container page (min-width: 768px) and (max-width: 859px) { .sa-a .sa-brand-xj { display: none; } }
 
 /* ---------- Short screens: less chrome, so there's room to work ---------- */
 @media (max-height: 559px) {

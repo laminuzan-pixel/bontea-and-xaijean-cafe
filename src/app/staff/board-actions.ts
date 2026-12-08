@@ -10,7 +10,7 @@ import { objectStorage } from "@/storage/s3";
 import { staffCard } from "./board/staffCard";
 
 /**
- * The Order board polls this (~3 s). It also runs the 30-minute auto-cancel, so a missed cron run costs nothing
+ * The Order board polls this (~5 s). It also runs the 30-minute auto-cancel, so a missed cron run costs nothing
  * (spec: Jobs). Staff-only, unlike the Customer's order page.
  * Pass the `version` from the last result: if nothing on the board changed since, the Orders aren't read or sent
  * again (`changed: false`). `untilOpenMs` is set while the shop is closed by Opening hours (see StaffShell's poll).

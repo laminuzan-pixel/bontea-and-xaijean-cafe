@@ -161,7 +161,7 @@ Screens update by polling every few seconds (ADR 0001). Drink photos and Payment
 - **Next.js (App Router, TypeScript)** — one app serving Kiosk, Staff app and Admin as three route areas; deployed on **Vercel**.
 - **Neon Postgres** via its serverless driver; **Drizzle ORM** for schema and migrations (proposed — lightweight, first-class Neon support; swap only if the developer prefers Prisma).
 - **Neon Object Storage** (replaced Cloudflare R2 on 2026-11-17) through its S3-compatible API. Two areas: public **menu images** (Drink photos, QR codes) served from a public URL; private **Payment proofs** uploaded with short-lived presigned PUT URLs and viewed through short-lived presigned GET URLs issued only to Staff/Owner sessions.
-- **Live updates by polling** (ADR 0001): Order board ~3 s, Customer order page ~5 s, POS open-order list ~5 s; polling stops when the tab is hidden or the Order is Completed/Cancelled. All polling sits behind one client hook so a push service can replace it later.
+- **Live updates by polling** (ADR 0001): Order board ~5 s (none while closed by Opening hours, until a tap or a Staff action), Customer order page ~5 s, POS open-order list ~5 s; polling stops when the tab is hidden or the Order is Completed/Cancelled. All polling sits behind one client hook so a push service can replace it later.
 - **Timezone** is Asia/Manila for "today", Order number resets, Opening hours and reports.
 - **Money** is stored as integer centavos and shown in whole pesos (₱145); centavos show only when an amount has them (a Senior/PWD discount).
 - All UI copy lives in one English strings module (Filipino later).

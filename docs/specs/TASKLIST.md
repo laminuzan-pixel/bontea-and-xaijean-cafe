@@ -106,7 +106,7 @@
 ## Phase 9 — Staff app: Order board
 
 - [x] **Design:** pull the Prototype page's Order board tab
-- [x] **Build:** columns New / Brewing / Ready / Out for delivery, polling ~3 s [53, 69]
+- [x] **Build:** columns New / Brewing / Ready / Out for delivery, polling ~5 s [53, 69]
 - [x] **Build:** card: every Drink + options in large text; Channel, Fulfillment, name, Payment method, Payment status, age [54, 55]
 - [x] **Build:** sound + flash on new Kiosk Order [56]
 - [x] **Build:** Payment proof viewer (short-lived signed URL) with Approve / Reject (reason list) [57, 58]

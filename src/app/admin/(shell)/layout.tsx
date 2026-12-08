@@ -24,6 +24,7 @@ export default async function AdminShell({ children }: { children: React.ReactNo
               <strong>{shop.name}</strong>
               <span>{t.home}</span>
             </span>
+            <img className="ad-logo" src="/logo-xaijean.png" alt="" width={44} height={44} />
             <span className="ad-owner">
               <span className="ad-avatar" aria-hidden="true">
                 {t.shell.ownerInitial}

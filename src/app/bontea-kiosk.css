@@ -98,6 +98,8 @@ a.bt-btn-ghost { color: var(--ink) !important; }
 .kb-dot-off { background: var(--honey); box-shadow: 0 0 0 2px var(--honey-soft); }
 .kb-search { order: 3; flex: 1 1 100%; }
 .kb-tools { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); }
+/* Phones: the shop name wraps between the two logos so Your orders stays on the first row */
+@container page (max-width: 767px) { .kb-brand { flex: 1 1 0; } }
 .kb-pill-label { display: none; }
 @container page (min-width: 480px) { .kb-pill-label { display: inline; } }
 @container page (min-width: 768px) { .kb-search { order: 0; flex: 1 1 260px; max-width: 520px; margin-left: var(--space-4); } .kb-top-in { flex-wrap: nowrap; } }

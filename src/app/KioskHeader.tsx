@@ -24,6 +24,7 @@ export function KioskHeader({ shopName, status, children }: { shopName?: string;
               )}
             </span>
           )}
+          <img src="/logo-xaijean.png" alt="" width={44} height={44} />
         </a>
         {children}
         <div className="kb-tools">
