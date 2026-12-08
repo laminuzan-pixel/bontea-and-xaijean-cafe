@@ -132,6 +132,7 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
                   <strong>{props.shopName}</strong>
                   <span>{t.tabs.label}</span>
                 </span>
+                <img className="sa-brand-xj" src="/logo-xaijean.png" alt="" width={44} height={44} />
               </header>
 
               <StaffTabs view={view} openCount={data.open.length} />
