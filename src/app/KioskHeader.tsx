@@ -14,12 +14,12 @@ export function KioskHeader({ shopName, status, children }: { shopName?: string;
         <a className="kb-brand" href="/">
           <img src="/logo.png" alt={shopName ? "" : strings.backToMenu} width={44} height={44} />
           {shopName && (
-            <span>
+            <span className="kb-name">
               <span className="kb-shop">{shopName}</span>
               {status && (
                 <span className="kb-meta">
                   <span className={status.open ? "kb-dot" : "kb-dot kb-dot-off"} aria-hidden="true" />
-                  {status.text}
+                  <span className="kb-meta-t">{status.text}</span>
                 </span>
               )}
             </span>
