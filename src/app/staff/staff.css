@@ -281,6 +281,8 @@
 @container page (min-width: 768px) and (max-width: 1279px) { .sa-a .sa-brand-txt { display: none; } }
 /* Portrait tablets: the tabs and tools fill the row, so only the BonTea logo fits beside them */
 @container page (min-width: 768px) and (max-width: 859px) { .sa-a .sa-brand-xj { display: none; } }
+/* and the Staff button shows only its initial, so a long name can't push the tabs over the logo */
+@container page (768px <= width < 1100px) { .sa-a .sa-who .sa-tool-label { display: none; } }
 
 /* ---------- Short screens: less chrome, so there's room to work ---------- */
 @media (max-height: 559px) {
@@ -319,7 +321,8 @@
 }
 @container page (min-width: 768px) {
   .sa-a .sa-app { --sa-corner: var(--radius-xl); --sa-top: var(--space-6); --sa-side: var(--space-6); --sa-rows: var(--space-4); --sa-content: var(--space-6); }
-  .sa-a .sa-brand { gap: var(--sa-side); padding: 0; }
+  /* the logos start on the sidebar's content line (or the board's), and sit together as a pair */
+  .sa-a .sa-brand { gap: var(--space-3); padding: 0 0 0 var(--sa-side); }
   .sa-a .sa-board { padding-bottom: var(--sa-side); }
   .sa-a .sa-ticket .sa-panel-head { min-height: 0; padding: var(--sa-top) var(--space-3) calc(var(--sa-rows) - 4px) var(--space-4); }
 }
