@@ -99,7 +99,7 @@ a.bt-btn-ghost { color: var(--ink) !important; }
 .kb-search { order: 3; flex: 1 1 100%; }
 .kb-tools { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); }
 /* Phones: smaller logos and text keep the shop name and the status line on one line each between the logos (a longer name
-   ends in "…"), Your orders stays a round button on the first row, and extra top space keeps the bar clear of a notch */
+   ends in "…"; a longer status breaks only at its "·"), Your orders stays a round button on the first row, and extra top space keeps the bar clear of a notch */
 .kb-dot { flex: none; }
 @container page (width < 768px) {
   .kb-top-in { column-gap: var(--space-3); padding-top: calc(var(--space-3) + 10px + env(safe-area-inset-top, 0px)); }
@@ -108,7 +108,9 @@ a.bt-btn-ghost { color: var(--ink) !important; }
   .kb-name { min-width: 0; }
   .kb-shop { font-size: 16px; }
   .kb-meta { font-size: 12px; }
-  .kb-shop, .kb-meta-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kb-shop { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kb-meta-t { min-width: 0; }
+  .kb-meta-p { white-space: nowrap; }
 }
 @container page (width < 480px) { .kb-tools .k-pill { width: 48px; height: 48px; padding: 0; } }
 .kb-pill-label { display: none; }

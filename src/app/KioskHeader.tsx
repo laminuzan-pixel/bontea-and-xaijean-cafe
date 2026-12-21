@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { strings } from "@/lib/strings";
 
 export const ReceiptIcon = () => (
@@ -19,7 +20,15 @@ export function KioskHeader({ shopName, status, children }: { shopName?: string;
               {status && (
                 <span className="kb-meta">
                   <span className={status.open ? "kb-dot" : "kb-dot kb-dot-off"} aria-hidden="true" />
-                  <span className="kb-meta-t">{status.text}</span>
+                  <span className="kb-meta-t">
+                    {/* each part stays whole: a long status ("Online orders paused") puts the address on its own line, never cut */}
+                    {status.text.split(" · ").map((part, i) => (
+                      <Fragment key={i}>
+                        {i > 0 && " · "}
+                        <span className="kb-meta-p">{part}</span>
+                      </Fragment>
+                    ))}
+                  </span>
                 </span>
               )}
             </span>
