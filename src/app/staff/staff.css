@@ -459,8 +459,10 @@
 .sx-top { min-width: 0; height: 64px; display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-4); color: var(--on-forest); }
 .sx-top img { width: 44px; height: 44px; flex: none; }
 .sx-top-txt { display: flex; flex-direction: column; min-width: 0; line-height: 18px; white-space: nowrap; }
-.sx-top-txt strong { font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 22px; }
+.sx-top-txt strong { font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 22px; overflow: hidden; text-overflow: ellipsis; }
 .sx-top-txt span { font-size: 13px; }
+/* phones keep the room for the shop name */
+@container page (width < 600px) { .sx-top .sx-top-xj { display: none; } }
 .sx-person { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-4) 0 var(--space-2); border: 1.5px solid #ffffff80; border-radius: var(--radius-full); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .sx-avatar { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--lime); color: var(--ink); font-family: var(--font-display); font-weight: 700; }
 .sx-shift { width: 100%; max-width: 400px; margin: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
@@ -495,8 +497,9 @@
   .sx-band { padding: var(--space-6); }
   .sx-band img { width: 80px; height: 80px; }
   .sx-sheet, .sx-page { padding: var(--space-8) var(--space-6); }
-  .sx-app .sx-top { height: 72px; padding: 0 var(--space-5); }
-  .sx-top img { width: 56px; height: 56px; }
+  /* the same logos and left edge as the Staff app's header */
+  .sx-app .sx-top { height: 72px; padding: 0 var(--space-5) 0 var(--space-6); }
+  .sx-top img { width: 52px; height: 52px; }
 }
 @container page (min-width: 900px) {
   .sx-gate { grid-template-columns: 38% minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }

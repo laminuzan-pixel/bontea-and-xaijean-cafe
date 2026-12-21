@@ -49,6 +49,7 @@ export function EndShiftForm({ staffName, shopName }: { staffName: string; shopN
               <strong>{shopName}</strong>
               <span>{t.tabs.label}</span>
             </span>
+            <img className="sx-top-xj" src="/logo-xaijean.png" alt="" width={44} height={44} />
             <span className="sx-person">
               <span className="sx-avatar" aria-hidden="true">
                 {staffName.trim().charAt(0).toUpperCase()}
