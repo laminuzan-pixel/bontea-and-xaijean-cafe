@@ -13,14 +13,17 @@ export const slipPlaced = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium"
 export const slipWho = (o: OrderDetails) =>
   [
     o.customerName,
-    o.channel === "kiosk" ? b.kiosk : b.counter,
+    strings.channels[o.channel],
     o.fulfillment === "delivery" ? k.slipDelivery(o.deliveryZoneName ?? "") : o.channel === "kiosk" ? k.slipPickup : o.dineIn ? b.dineIn : b.takeOut,
   ]
     .filter(Boolean)
     .join(" · ");
 export const slipPayment = (o: OrderDetails) =>
   [
-    k.paidChip(o.paymentMethod === "cash" ? k.cash : k.qrTransfer, o.paymentStatus === "paid"),
+    // the Kiosk tablet's Customer takes the slip to the counter and picks cash or QR transfer there
+    o.channel === "kiosk_tablet" && o.paymentStatus === "unpaid"
+      ? k.paidChip(k.status.payAtCounter, false)
+      : k.paidChip(o.paymentMethod === "cash" ? k.cash : k.qrTransfer, o.paymentStatus === "paid"),
     o.status === "cancelled" && `${b.cancelled}: ${o.cancelReason ?? ""}`,
     o.refundStatus && (o.refundStatus === "due" ? b.refundDue : b.refundSent),
   ]

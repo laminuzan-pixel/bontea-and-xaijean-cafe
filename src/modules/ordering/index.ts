@@ -1,6 +1,6 @@
 // Ordering: every command checks the transition with a conditional update (racing taps can't double-apply),
 // records who acted, and appends an Order event.
-import { and, asc, desc, eq, getTableColumns, inArray, lte, max, notExists, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, lte, max, ne, notExists, sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "@/db";
 import { deliveryZone, order, orderEvent, orderLine, orderLineOption, paymentProof } from "@/db/schema";
 import { required, UserError } from "@/lib/errors";
@@ -80,7 +80,7 @@ async function insertOrder(db: Db, branchId: number, values: NewOrder, lines: Pr
     const [row] = await tx
       .insert(order)
       .values({ ...values, branchId, orderNumber, orderDate, publicToken: randomToken(24), placedAt: now })
-      .returning({ id: order.id, publicToken: order.publicToken, orderNumber: order.orderNumber });
+      .returning({ id: order.id, publicToken: order.publicToken, orderNumber: order.orderNumber, total: order.total });
     // Two batched inserts: the daily counter row stays locked until commit, so keep this short.
     const lineIds = await tx
       .insert(orderLine)
@@ -103,10 +103,14 @@ export type KioskOrderInput = {
   lines: CartLine[];
   proofKey?: string;
   delivery?: { zoneId: number; address: string; landmark: string; phone: string };
+  dineIn?: boolean; // asked on the Kiosk tablet only
 };
 
-/** A Customer's Kiosk Order: New + Unpaid (with its Payment proof Submitted when paying by QR transfer). */
-export async function placeKioskOrder(db: Db, input: KioskOrderInput, now: Date) {
+/**
+ * A Customer's Kiosk Order: New + Unpaid (with its Payment proof Submitted when paying by QR transfer).
+ * `onTablet`: placed on the shop's Kiosk tablet, which has its own Channel and Dine-in or Take-out.
+ */
+export async function placeKioskOrder(db: Db, input: KioskOrderInput, now: Date, onTablet = false) {
   const d = input.delivery;
   if ([input.customerName, d?.address, d?.landmark, d?.phone].some((s) => (s?.length ?? 0) > MAX_TEXT)) throw new UserError("tooLong");
   const customerName = required(input.customerName);
@@ -142,8 +146,9 @@ export async function placeKioskOrder(db: Db, input: KioskOrderInput, now: Date)
     db,
     b.id,
     {
-      channel: "kiosk",
+      channel: onTablet ? "kiosk_tablet" : "kiosk",
       fulfillment: input.fulfillment,
+      dineIn: onTablet && input.dineIn === true,
       status: "new",
       paymentStatus: "unpaid",
       paymentMethod: input.paymentMethod,
@@ -259,10 +264,10 @@ export async function rejectPaymentProof(db: Db, staff: StaffRef, orderId: numbe
   });
 }
 
-/** A Kiosk Pickup Customer paid Cash at the counter. */
-export async function markPaidCash(db: Db, staff: StaffRef, orderId: number, now: Date) {
+/** A Kiosk Order to be paid at the counter was: in cash, or by the counter's QR code, which must stay out of the cash count. */
+export async function markPaidAtCounter(db: Db, staff: StaffRef, orderId: number, now: Date, paidBy: OrderRow["paymentMethod"] = "cash") {
   await db.transaction((tx) =>
-    transition(tx, [...awaitingPayment(orderId), eq(order.paymentMethod, "cash")], paidAndBrewing(staff), "new", "brewing", byStaff(staff), now),
+    transition(tx, [...awaitingPayment(orderId), eq(order.paymentMethod, "cash")], { ...paidAndBrewing(staff), paymentMethod: paidBy }, "new", "brewing", byStaff(staff), now),
   );
 }
 
@@ -348,7 +353,7 @@ export async function autoCancelExpired(db: Db, now: Date): Promise<number> {
     .set({ status: "cancelled", cancelReason: UNPAID_REASON })
     .where(
       and(
-        eq(order.channel, "kiosk"),
+        ne(order.channel, "counter"),
         eq(order.status, "new"),
         eq(order.paymentStatus, "unpaid"),
         lte(order.placedAt, new Date(now.getTime() - UNPAID_LIMIT_MS)),

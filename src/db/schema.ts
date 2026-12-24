@@ -154,6 +154,8 @@ export const shopDevice = pgTable("shop_device", {
   tokenHash: text().notNull().unique(),
   activatedAt: at().notNull(),
   active: boolean().notNull().default(true),
+  /** The Kiosk tablet: Customers order on it in the shop, so it never takes a PIN. */
+  kiosk: boolean().notNull().default(false),
   failedPinCount: integer().notNull().default(0),
   lockedUntil: at(),
 });
@@ -178,7 +180,7 @@ export const shift = pgTable("shift", {
 
 // ── Orders ────────────────────────────────────────────────────────────
 
-export const channel = pgEnum("channel", ["kiosk", "counter"]);
+export const channel = pgEnum("channel", ["kiosk", "kiosk_tablet", "counter"]);
 export const fulfillment = pgEnum("fulfillment", ["pickup", "delivery"]);
 export const orderStatus = pgEnum("order_status", [
   "new",

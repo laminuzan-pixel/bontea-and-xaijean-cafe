@@ -83,4 +83,6 @@ database already has a Branch. Don't save the password in `.env` or Vercel.
 - [ ] Vercel › Cron Jobs: both jobs listed; run each once by hand and see `200` and a heartbeat
 - [ ] The alert channel received nothing unexpected (or post a test message to the webhook URL)
 - [ ] Paste the Kiosk link into Facebook's Sharing Debugger: title, description and share image show
+- [ ] Kiosk tablet: tap Connect printer again. A new deploy makes its page reload within a minute, and Chrome then
+      forgets the Bluetooth printer
 - [ ] Admin › Orders: download a 3-month CSV

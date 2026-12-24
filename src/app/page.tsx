@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { onKioskTablet } from "@/lib/auth";
 import { bestsellersOnce, menuOnce, shopOnce } from "@/lib/shop";
 import { strings } from "@/lib/strings";
 import { clock12 } from "@/lib/time";
-import { statusAt, type KioskStatus } from "@/modules/shop";
+import { msUntilOpening, statusAt, type KioskStatus } from "@/modules/shop";
 import { objectStorage } from "@/storage/s3";
-import { KioskApp } from "./kiosk/KioskApp";
+import { KioskApp, type KioskData } from "./kiosk/KioskApp";
+import { KioskTablet } from "./kiosk/KioskTablet";
 import { KioskHeader } from "./KioskHeader";
 import "./bontea-kiosk.css";
 
@@ -27,33 +29,46 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-// Kiosk (public): the Customer's phone. Rendered per request so hours, pause and Sold out are current.
+// Kiosk (public): the Customer's phone, or the shop's Kiosk tablet. Rendered per request so hours, pause and Sold out are current.
 export default async function Kiosk() {
   await connection();
   // All cached (see lib/shop): a scan while closed reads no menu, and usually nothing from the database at all.
-  const shop = await shopOnce();
-  const status = statusAt(shop.hours, shop.kioskPaused, new Date());
-  if (!status.accepting) return <KioskClosed shopName={shop.name} address={shop.address} status={status} />;
-  const [menu, bestsellerIds] = await Promise.all([menuOnce(), bestsellersOnce()]);
-
-  const url = (key: string | null) => (key ? objectStorage.publicUrl(key) : null);
+  const [shop, tablet] = await Promise.all([shopOnce(), onKioskTablet()]);
+  const now = new Date();
+  const status = statusAt(shop.hours, shop.kioskPaused, now);
+  const closed = status.accepting ? null : <KioskClosed shopName={shop.name} address={shop.address} status={status} tablet={tablet} />;
+  if (!tablet && closed) return closed;
+  if (!tablet)
+    return (
+      <Suspense>
+        <KioskApp {...(await kioskData(shop))} />
+      </Suspense>
+    );
+  // No Delivery or QR transfer: these Customers are in the shop, and their Payment proof would be on their own phone.
+  const data = closed ? null : { ...(await kioskData(shop)), zones: [], qrs: [] };
   return (
     <Suspense>
-      <KioskApp
-        shopName={shop.name}
-        shopAddress={shop.address}
-        categories={menu.categories.map((c) => ({ ...c, drinks: c.drinks.map((d) => ({ ...d, photoUrl: url(d.photoKey) })) }))}
-        bestsellerIds={bestsellerIds}
-        zones={shop.deliveryZones.filter((z) => z.active)}
-        qrs={shop.paymentQrs.map((q) => ({ id: q.id, label: q.label, url: objectStorage.publicUrl(q.imageKey) }))}
-      />
+      <KioskTablet data={data} closed={closed} untilOpenMs={msUntilOpening(status, now)} />
     </Suspense>
   );
 }
 
-function KioskClosed({ shopName, address, status }: { shopName: string; address: string; status: Exclude<KioskStatus, { accepting: true }> }) {
+async function kioskData(shop: Awaited<ReturnType<typeof shopOnce>>): Promise<KioskData> {
+  const [menu, bestsellerIds] = await Promise.all([menuOnce(), bestsellersOnce()]);
+  const url = (key: string | null) => (key ? objectStorage.publicUrl(key) : null);
+  return {
+    shopName: shop.name,
+    shopAddress: shop.address,
+    categories: menu.categories.map((c) => ({ ...c, drinks: c.drinks.map((d) => ({ ...d, photoUrl: url(d.photoKey) })) })),
+    bestsellerIds,
+    zones: shop.deliveryZones.filter((z) => z.active),
+    qrs: shop.paymentQrs.map((q) => ({ id: q.id, label: q.label, url: objectStorage.publicUrl(q.imageKey) })),
+  };
+}
+
+function KioskClosed({ shopName, address, status, tablet }: { shopName: string; address: string; status: Exclude<KioskStatus, { accepting: true }>; tablet: boolean }) {
   const paused = status.reason === "paused";
-  let body: string = k.pausedBody;
+  let body: string = tablet ? k.tablet.pausedBody : k.pausedBody;
   if (status.reason === "closed") {
     const next = status.nextOpening;
     const when = !next ? null : next.daysAhead === 0 ? "today" : next.daysAhead === 1 ? "tomorrow" : strings.admin.settings.weekdays[next.weekday];
@@ -62,7 +77,7 @@ function KioskClosed({ shopName, address, status }: { shopName: string; address:
   return (
     <div className="k-root">
       <div className="k-cq">
-        <KioskHeader shopName={shopName} status={{ text: k.withAddress(paused ? k.pausedNow : k.closedNow, address), open: false }} />
+        <KioskHeader shopName={shopName} status={{ text: k.withAddress(paused ? k.pausedNow : k.closedNow, address), open: false }} tablet={tablet} />
         <main className="k-wrap cl-body">
           <div className="cl-card k-card">
             {paused ? <PausedArt /> : <ClosedArt />}
@@ -70,21 +85,27 @@ function KioskClosed({ shopName, address, status }: { shopName: string; address:
             <p className="k-body-lg k-muted" style={{ maxWidth: "40ch" }}>
               {body}
             </p>
-            {paused && (
-              <a className="bt-btn bt-btn-primary bt-btn-kiosk" href="/">
-                {k.checkAgain}
-              </a>
+            {!tablet && (
+              <>
+                {paused && (
+                  <a className="bt-btn bt-btn-primary bt-btn-kiosk" href="/">
+                    {k.checkAgain}
+                  </a>
+                )}
+                <p className="k-muted" style={{ margin: "8px 0 0", fontSize: 15 }}>
+                  {k.alreadyOrdered}
+                </p>
+                <a className="bt-btn bt-btn-secondary bt-btn-kiosk" href="/orders">
+                  {k.yourOrders}
+                </a>
+              </>
             )}
-            <p className="k-muted" style={{ margin: "8px 0 0", fontSize: 15 }}>
-              {k.alreadyOrdered}
-            </p>
-            <a className="bt-btn bt-btn-secondary bt-btn-kiosk" href="/orders">
-              {k.yourOrders}
-            </a>
           </div>
-          <footer className="k-foot" style={{ width: "100%", maxWidth: 560, justifyContent: "center" }}>
-            <a href="/privacy">{k.privacyLink}</a>
-          </footer>
+          {!tablet && (
+            <footer className="k-foot" style={{ width: "100%", maxWidth: 560, justifyContent: "center" }}>
+              <a href="/privacy">{k.privacyLink}</a>
+            </footer>
+          )}
         </main>
       </div>
     </div>

@@ -29,6 +29,7 @@ type Device = { name?: string; gatt?: { connect(): Promise<Server> } };
 type Bluetooth = { requestDevice(o: { filters: { services: (number | string)[] }[]; optionalServices: (number | string)[] }): Promise<Device> };
 
 let printer: Device | null = null; // kept until the page reloads, so the picker shows once per page
+let lost = false; // the last slip didn't reach it
 let sending: Promise<void> = Promise.resolve(); // the last slip handed to the Bluetooth printer
 
 const logos = new Map<Paper, Promise<Uint8Array>>();
@@ -89,6 +90,9 @@ const current = () => (settings ??= load());
 const useSettings = () => useSyncExternalStore(subscribe, current, () => DEFAULTS);
 /** Whether this tablet prints each Order as it's placed. */
 export const autoPrintOn = () => current().auto;
+const connected = () => (lost ? null : printer);
+/** The Bluetooth printer slips go to. Null before one is picked, and once a slip didn't reach it. */
+export const useConnectedPrinter = () => useSyncExternalStore(subscribe, connected, () => null);
 
 function change(next: Partial<Settings>) {
   settings = { ...current(), ...next };
@@ -105,13 +109,14 @@ async function pickPrinter() {
   const bt = (navigator as Navigator & { bluetooth?: Bluetooth }).bluetooth;
   if (!bt) throw new Error(p.btUnsupported);
   printer = await bt.requestDevice({ filters: SERVICES.map((s) => ({ services: [s] })), optionalServices: SERVICES });
+  lost = false;
   notify();
   return printer;
 }
 
 /** `receipt` is a promise so the printer picker opens straight from the tap. */
 async function bluetoothPrint(receipt: Promise<Uint8Array | null>) {
-  const device = printer ?? (await pickPrinter());
+  const device = connected() ?? (await pickPrinter()); // pick again after one that failed
   // One slip at a time: the next Order can be rung up while this one still prints.
   sending = sending.catch(() => {}).then(() => send(device, receipt));
   return sending;
@@ -133,11 +138,45 @@ async function send(device: Device, receipt: Promise<Uint8Array | null>) {
       // with-response writes let the printer pace us, so its buffer can't overflow
       await (target.properties.write ? target.writeValueWithResponse(chunk) : target.writeValueWithoutResponse(chunk));
     }
+    if (printer === device) reached(true);
   } catch (e) {
-    if (printer === device) printer = null; // pick again next time
-    notify();
+    if (printer === device) reached(false);
     throw e;
   }
+}
+
+function reached(ok: boolean) {
+  if (lost === !ok) return;
+  lost = !ok;
+  notify();
+}
+
+/** The Kiosk tablet's "Connect printer", from a tap. It opens the connection too, so a printer that won't work says so now, not at the first Order. */
+export async function connectPrinter(): Promise<string> {
+  try {
+    await pickPrinter();
+    await bluetoothPrint(Promise.resolve(new Uint8Array()));
+    return "";
+  } catch (e) {
+    return whyNot(e);
+  }
+}
+
+/**
+ * Prints a slip on the Kiosk tablet, over Bluetooth only: the other ways open a window in front of the Customer, and so
+ * would Chrome's picker, so without a printer it does nothing. One that failed is tried again with every slip, and every
+ * slip gets a second try, as no Staff is there to tap Print again.
+ */
+export function printOnTablet(receipts: Receipts) {
+  const device = printer;
+  if (!device) return;
+  const { paper } = current();
+  const receipt = withLogo(receipts[paper], paper);
+  sending = sending
+    .catch(() => {})
+    .then(() => send(device, receipt))
+    .catch(() => send(device, receipt));
+  sending.catch(() => {}); // useConnectedPrinter tells the tablet
 }
 
 /** What to tell Staff: our own messages, never the browser's. "" when they closed the printer picker. */
@@ -178,10 +217,23 @@ export async function printSlip(slip: Promise<Receipts | null>): Promise<string>
   }
 }
 
+export function PaperSelect() {
+  const { paper } = useSettings();
+  return (
+    <label>
+      {p.paper}
+      <select value={paper} onChange={(e) => change({ paper: e.currentTarget.value as Paper })}>
+        <option value="58">58 mm</option>
+        <option value="80">80 mm</option>
+      </select>
+    </label>
+  );
+}
+
 /** This tablet's printer settings. `auto` adds the switch that prints each Order as it's placed (the Staff app). */
 export function PrinterSettings({ auto }: { auto?: boolean }) {
   const s = useSettings();
-  const device = useSyncExternalStore(subscribe, () => printer, () => null);
+  const device = useConnectedPrinter();
   const [error, setError] = useState("");
   return (
     <div className="sa-print-fields">
@@ -216,13 +268,7 @@ export function PrinterSettings({ auto }: { auto?: boolean }) {
         </Button>
       )}
       {error && <Notice tone="danger">{error}</Notice>}
-      <label>
-        {p.paper}
-        <select value={s.paper} onChange={(e) => change({ paper: e.currentTarget.value as Paper })}>
-          <option value="58">58 mm</option>
-          <option value="80">80 mm</option>
-        </select>
-      </label>
+      <PaperSelect />
       <p>{p.saved}</p>
     </div>
   );

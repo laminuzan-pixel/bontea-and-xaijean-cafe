@@ -9,7 +9,8 @@ import { OrderSlip } from "@/app/OrderSlip";
 import { autoPrintOn, PrinterSettings, printSlip } from "@/app/SlipPrint";
 import { slipReceipts } from "@/app/slipReceipt";
 import { useAutoScrollbars } from "@/app/useAutoScrollbars";
-import { usePolling } from "@/app/usePolling";
+import { usePolling, whileOpen } from "@/app/usePolling";
+import { useWakeLock } from "@/app/useWakeLock";
 import { errorMessage } from "@/lib/errors";
 import { strings } from "@/lib/strings";
 import { switchStaffAction } from "../actions";
@@ -21,18 +22,13 @@ const t = strings.staff;
 const b = t.board;
 const pr = t.slip.printer;
 const POLL_MS = 5_000; // Order board (spec: Platform)
-const MAX_IDLE_POLL_MS = 24 * 60 * 60_000; // browser timers can't wait past ~24 days; a closed day checks once a day
 const FLASH_MS = 8_000;
 
 export type BoardData = Extract<Awaited<ReturnType<typeof boardAction>>, { changed: true }>;
 type RungUp = { id: number; orderNumber: number };
 
-/**
- * Every 5 s, except while the shop is closed by Opening hours: then not at all until just after opening, even with
- * Orders still open, so Neon's compute can sleep overnight (ADR 0001). No Kiosk Order can arrive while closed, and a
- * tap or a Staff action still refreshes the board.
- */
-const pollMs = (d: BoardData) => (d.untilOpenMs === null ? POLL_MS : Math.min(MAX_IDLE_POLL_MS, d.untilOpenMs + 1_000));
+/** Asleep while closed, even with Orders still open: no Kiosk Order can arrive then, and a tap or a Staff action still refreshes the board. */
+const pollMs = (d: BoardData) => whileOpen(POLL_MS, d.untilOpenMs);
 
 const StaffContext = createContext<{
   board: BoardData;
@@ -69,20 +65,7 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
   const seen = useRef(new Set(props.initial.open.map((o) => o.id)));
   const sound = useSound(dingDong);
   useAutoScrollbars();
-
-  // Counter tablets stay awake so new Orders are never missed; the browser drops the lock when hidden, so re-take it.
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null;
-    const take = () => {
-      if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").then((l) => (lock = l), () => {});
-    };
-    take();
-    document.addEventListener("visibilitychange", take);
-    return () => {
-      document.removeEventListener("visibilitychange", take);
-      void lock?.release();
-    };
-  }, []);
+  useWakeLock(); // so new Orders are never missed
 
   async function refresh() {
     const next = await boardAction(data.version);
@@ -92,7 +75,7 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
     if (fresh.length) {
       const ids = fresh.map((o) => o.id);
       const others = fresh.filter((o) => !o.mine); // the POS already says "paid" for one rung up here
-      const text = others.map((o) => b.newOrder(o.channel === "kiosk" ? b.kiosk : b.counter, strings.orderNumber(o.orderNumber))).join(". ");
+      const text = others.map((o) => b.newOrder(strings.channels[o.channel], strings.orderNumber(o.orderNumber))).join(". ");
       sound.chime();
       if (text) setArrived(text);
       setFlash((f) => [...f, ...ids]);

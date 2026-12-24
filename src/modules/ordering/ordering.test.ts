@@ -84,6 +84,15 @@ describe("Kiosk placement", () => {
     expect((await cashPickup()).orderNumber).toBe(2);
   });
 
+  it("gives the Kiosk tablet's Orders their own Channel and Dine-in; an Order from a phone can't claim either", async () => {
+    const input = { customerName: "Bea", fulfillment: "pickup" as const, paymentMethod: "cash" as const, lines: [await line("Matcha Latte")], dineIn: true };
+    const tablet = await ordering.placeKioskOrder(db, input, clock.now(), true);
+    expect(tablet.total).toBe(13000);
+    expect(await view(tablet.publicToken)).toMatchObject({ channel: "kiosk_tablet", dineIn: true, status: "new", paymentStatus: "unpaid" });
+    const phone = await ordering.placeKioskOrder(db, input, clock.now());
+    expect(await view(phone.publicToken)).toMatchObject({ channel: "kiosk", dineIn: false });
+  });
+
   it("rejects a closed or paused Kiosk", async () => {
     clock.set("2026-11-14T13:00:00Z"); // 21:00 Manila: closed
     await expect(cashPickup()).rejects.toMatchObject({ code: "kioskClosed" });
@@ -177,14 +186,14 @@ describe("Payment", () => {
   it("cash Kiosk Order: pay at the counter, then Brewing", async () => {
     const placed = await cashPickup();
     await expect(ordering.advanceOrder(db, ana, placed.id, clock.now())).rejects.toMatchObject({ code: "badTransition" }); // never Brewing before Paid
-    await ordering.markPaidCash(db, ana, placed.id, clock.now());
+    await ordering.markPaidAtCounter(db, ana, placed.id, clock.now());
     expect(await view(placed.publicToken)).toMatchObject({ status: "brewing", paymentStatus: "paid" });
-    await expect(ordering.markPaidCash(db, ana, placed.id, clock.now())).rejects.toMatchObject({ code: "badTransition" });
+    await expect(ordering.markPaidAtCounter(db, ana, placed.id, clock.now())).rejects.toMatchObject({ code: "badTransition" });
   });
 
   it("QR transfer: approving the Payment proof makes it Paid and Brewing", async () => {
     const placed = await qrPickup();
-    await expect(ordering.markPaidCash(db, ana, placed.id, clock.now())).rejects.toMatchObject({ code: "badTransition" });
+    await expect(ordering.markPaidAtCounter(db, ana, placed.id, clock.now())).rejects.toMatchObject({ code: "badTransition" });
     await ordering.approvePaymentProof(db, ana, placed.id, clock.now());
     const o = await view(placed.publicToken);
     expect(o).toMatchObject({ status: "brewing", paymentStatus: "paid", proof: { review: "approved" } });
@@ -214,7 +223,7 @@ describe("Payment", () => {
 describe("Order status", () => {
   it("Pickup: Brewing → Ready → Completed", async () => {
     const placed = await cashPickup();
-    await ordering.markPaidCash(db, ana, placed.id, clock.now());
+    await ordering.markPaidAtCounter(db, ana, placed.id, clock.now());
     await ordering.advanceOrder(db, ana, placed.id, clock.now());
     expect((await view(placed.publicToken)).status).toBe("ready");
     await ordering.advanceOrder(db, ana, placed.id, clock.now());
@@ -266,7 +275,7 @@ describe("Cancelling", () => {
     expect((await view(a.publicToken)).status).toBe("cancelled");
 
     const b = await cashPickup();
-    await ordering.markPaidCash(db, ana, b.id, clock.now());
+    await ordering.markPaidAtCounter(db, ana, b.id, clock.now());
     await expect(ordering.customerCancelOrder(db, b.publicToken, clock.now())).rejects.toMatchObject({ code: "badTransition" });
   });
 
@@ -299,17 +308,19 @@ describe("Cancelling", () => {
 
   it("Kiosk Orders still Unpaid 30 minutes after placing cancel themselves, unless a Payment proof awaits review", async () => {
     const cash = await cashPickup();
+    const tablet = await ordering.placeKioskOrder(db, { customerName: "Bea", fulfillment: "pickup", paymentMethod: "cash", lines: [await line("Matcha Latte")] }, clock.now(), true);
     const qr = await qrPickup();
     await ordering.rejectPaymentProof(db, ana, qr.id, "Blurry", clock.now());
     const reviewing = await qrPickup();
     const paid = await cashPickup();
-    await ordering.markPaidCash(db, ana, paid.id, clock.now());
+    await ordering.markPaidAtCounter(db, ana, paid.id, clock.now());
     const counter = await ordering.ringUpCounterOrder(db, ana, { lines: [await line("Matcha Latte")], paymentMethod: "cash", dineIn: false }, clock.now());
 
     clock.advance(minutes(29));
     expect(await ordering.autoCancelExpired(db, clock.now())).toBe(0);
     clock.advance(minutes(1));
-    expect(await ordering.autoCancelExpired(db, clock.now())).toBe(2);
+    expect(await ordering.autoCancelExpired(db, clock.now())).toBe(3);
+    expect((await view(tablet.publicToken)).status).toBe("cancelled");
     expect(await view(cash.publicToken)).toMatchObject({ status: "cancelled", cancelReason: "Unpaid after 30 minutes" });
     expect((await view(qr.publicToken)).status).toBe("cancelled");
     expect((await view(reviewing.publicToken)).status).toBe("new");
@@ -405,7 +416,7 @@ describe("Queries", () => {
     await moved(() => ordering.staffCancelOrder(db, ana, qr.id, "Out of milk", clock.now()));
     await moved(() => ordering.markRefundSent(db, ana, qr.id, clock.now()));
     const cash = await cashPickup();
-    await moved(() => ordering.markPaidCash(db, ana, cash.id, clock.now()));
+    await moved(() => ordering.markPaidAtCounter(db, ana, cash.id, clock.now()));
     let unpaid = await cashPickup();
     await moved(() => ordering.customerCancelOrder(db, unpaid.publicToken, clock.now()));
     await moved(async () => ordering.ringUpCounterOrder(db, ana, { lines: [await line("Matcha Latte")], paymentMethod: "cash", dineIn: false }, clock.now()));

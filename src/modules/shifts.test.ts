@@ -37,12 +37,14 @@ it("expected cash = Cash-paid Orders in the Shift − cash handed back in it; th
 
   await ring(ana, "cash", [await oneDrink("Matcha Latte", 2)]); // ₱260
   await ring(ana, "qr_transfer", [await oneDrink("Matcha Latte")]); // not cash
-  const kiosk = await ordering.placeKioskOrder(
-    db,
-    { customerName: "Bea", fulfillment: "pickup", paymentMethod: "cash", lines: [await oneDrink("Wintermelon Milk Tea")] },
-    clock.now(),
-  );
-  await ordering.markPaidCash(db, ana, kiosk.id, clock.now()); // ₱110 paid at Ana's till
+  const kiosk = async () =>
+    ordering.placeKioskOrder(
+      db,
+      { customerName: "Bea", fulfillment: "pickup", paymentMethod: "cash", lines: [await oneDrink("Wintermelon Milk Tea")] },
+      clock.now(),
+    );
+  await ordering.markPaidAtCounter(db, ana, (await kiosk()).id, clock.now()); // ₱110 paid at Ana's till
+  await ordering.markPaidAtCounter(db, ana, (await kiosk()).id, clock.now(), "qr_transfer"); // scanned the counter's QR code: not cash
   const handedBack = await ring(ana, "cash", [await oneDrink("Passion Fruit Green Tea")]); // ₱100…
   await ordering.staffCancelOrder(db, ana, handedBack.id, "Wrong drink", clock.now()); // …given back
   const laterRefund = await ring(ana, "cash", [await oneDrink("Iced Spanish Latte")]); // ₱130, Ana keeps it
@@ -53,7 +55,7 @@ it("expected cash = Cash-paid Orders in the Shift − cash handed back in it; th
   const summary = await endShift(db, ana.shiftId, 49000, clock.now());
   expect(summary).toMatchObject({
     staffName: "Ana",
-    orders: 5, // every Order paid at Ana's till, cash or QR
+    orders: 6, // every Order paid at Ana's till, cash or QR
     cashSales: 26000 + 11000 + 10000 + 13000,
     cashRefunds: 10000,
     expectedCash: 50000,

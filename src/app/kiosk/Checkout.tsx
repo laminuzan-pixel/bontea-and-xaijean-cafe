@@ -19,6 +19,8 @@ import "./checkout.css";
 
 const k = strings.kiosk;
 const c = k.ck;
+const tb = k.tablet;
+const { dineIn, takeOut } = strings.staff.board; // the words Staff see on the Order board
 const MAX_QUANTITY = 99; // the server's limit (modules/pricing)
 const RING = 2 * Math.PI * 27;
 const url = (step: number) => `?view=checkout&step=${step}`;
@@ -52,6 +54,7 @@ const Svg = ({ d, small }: { d: string; small?: boolean }) => (
  * Checkout in four steps with a Step Rail (stories 13–23): cart, Pickup or Delivery, details, payment. The step is in the
  * URL (?view=checkout&step=2, history.pushState) so the phone's back button goes back one step; the step and details are
  * also kept in sessionStorage so they survive switching to an e-wallet app and a reload.
+ * On the shop's Kiosk tablet step 2 asks Take-out or Dine-in, and everyone pays at the counter.
  */
 export function Checkout(props: {
   data: KioskData;
@@ -61,6 +64,8 @@ export function Checkout(props: {
   onBack: () => void;
 }) {
   const { data, cart } = props;
+  const { tablet } = data;
+  const steps = tablet ? tb.steps : c.steps;
   const router = useRouter();
   const params = useSearchParams();
   // null until read from storage (in the same effect flush as KioskApp loads the cart, so both arrive together)
@@ -173,12 +178,15 @@ export function Checkout(props: {
       lines: cart,
       proofKey: qr ? proof?.key : undefined,
       delivery: zone ? { zoneId: zone.id, address: s.address, landmark: s.landmark, phone: s.phone } : undefined,
+      dineIn: s.dineIn,
     }).catch(() => null);
     if (!result?.ok) {
       setError(errorMessage(result?.error) ?? k.placeFailed);
       setPlacing(false);
+      if (result) router.refresh(); // the shop said no: show what changed since this page loaded, like a Drink that just sold out
       return;
     }
+    if (tablet) return tablet.placed(result.value);
     rememberOrder({ token: result.value.token, orderNumber: result.value.orderNumber, placedAt: Date.now() });
     // Empty the stored cart and details now (this screen unmounts before an effect would save), but keep showing them until we leave.
     placed.current = true;
@@ -187,7 +195,7 @@ export function Checkout(props: {
     router.push(`/order/${result.value.token}`);
   }
 
-  const header = <KioskHeader shopName={data.shopName} status={{ text: data.shopAddress ? `${k.openNow} · ${data.shopAddress}` : k.openNow, open: true }} />;
+  const header = <KioskHeader shopName={data.shopName} status={{ text: data.shopAddress ? `${k.openNow} · ${data.shopAddress}` : k.openNow, open: true }} tablet={!!tablet} />;
   if (!saved) {
     return (
       <div className="k-root cs">
@@ -198,17 +206,17 @@ export function Checkout(props: {
     );
   }
 
-  const shorts = [c.short[0], delivery ? k.delivery : k.pickup, c.short[2], c.short[3]];
-  const subs = [c.subCart, k.howToGet, delivery ? c.subDetailsDelivery : c.subDetailsPickup, c.subPay(formatPeso(total))];
+  const shorts = [c.short[0], tablet ? (s.dineIn ? dineIn : takeOut) : delivery ? k.delivery : k.pickup, c.short[2], c.short[3]];
+  const subs = [c.subCart, k.howToGet, delivery ? c.subDetailsDelivery : c.subDetailsPickup, (tablet ? tb : c).subPay(formatPeso(total))];
   const answers = [
     k.cartBar(count, formatPeso(subtotal)),
-    delivery ? c.answerDelivery(zone?.name ?? null) : c.answerPickup,
+    tablet ? shorts[1] : delivery ? c.answerDelivery(zone?.name ?? null) : c.answerPickup,
     s.name.trim() || c.answerNoName,
     qr ? c.answerQr(qrCode?.label ?? "") : k.cash,
   ];
   const problem = last ? (problems.find(Boolean) ?? null) : problems[step - 1];
   const failed = last && !problem && error;
-  const hint = failed ? error : (problem ?? (!last ? k.hint.next(c.steps[step]) : qr ? k.hint.qrOk : k.hint.cashOk));
+  const hint = failed ? error : (problem ?? (!last ? k.hint.next(steps[step]) : qr ? k.hint.qrOk : k.hint.cashOk));
   const hintCls = failed ? "kb-hint cs-error" : problem ? "kb-hint kb-hint-warn" : "kb-hint";
   const belowMin = !!zone && zone.minimum != null && subtotal < zone.minimum;
   const minFee = Math.min(...data.zones.map((z) => z.fee));
@@ -256,8 +264,8 @@ export function Checkout(props: {
             </span>
             <span className="cs-ring-txt">
               <span className="k-over">{c.ringOver(step)}</span>
-              <strong>{c.steps[step - 1]}</strong>
-              <span className="k-muted">{last ? c.lastStep : k.hint.next(c.steps[step])}</span>
+              <strong>{steps[step - 1]}</strong>
+              <span className="k-muted">{last ? c.lastStep : k.hint.next(steps[step])}</span>
             </span>
           </div>
 
@@ -265,7 +273,7 @@ export function Checkout(props: {
             <nav className="cs-rail" aria-label={c.railLabel}>
               <p className="k-over cs-rail-h">{k.checkout}</p>
               <ol className="cs-rail-list">
-                {c.steps.map((label, i) => {
+                {steps.map((label, i) => {
                   const n = i + 1;
                   const now = n === step;
                   const done = n < step && !problems[i];
@@ -293,7 +301,7 @@ export function Checkout(props: {
               <section className="cs-card" aria-labelledby="cs-h">
                 <div className="cs-head">
                   <h1 className="cs-title" id="cs-h" tabIndex={-1} ref={head}>
-                    {c.steps[step - 1]}
+                    {steps[step - 1]}
                   </h1>
                   <p className="cs-sub">{subs[step - 1]}</p>
                 </div>
@@ -347,7 +355,21 @@ export function Checkout(props: {
                     </>
                   )}
 
-                  {step === 2 && (
+                  {step === 2 && tablet && (
+                    <div className="ck-opts" role="radiogroup" aria-label={k.howToGet}>
+                      <button type="button" className="ck-opt" role="radio" aria-checked={!s.dineIn} onClick={() => update({ dineIn: false })}>
+                        <Svg d={STEP_ICON[0]} />
+                        <strong>{takeOut}</strong>
+                        <span>{tb.takeOutSub}</span>
+                      </button>
+                      <button type="button" className="ck-opt" role="radio" aria-checked={s.dineIn} onClick={() => update({ dineIn: true })}>
+                        <Svg d={ICON.pickup} />
+                        <strong>{dineIn}</strong>
+                        <span>{tb.dineInSub}</span>
+                      </button>
+                    </div>
+                  )}
+                  {step === 2 && !tablet && (
                     <>
                       <div className="ck-opts" role="radiogroup" aria-label={k.howToGet}>
                         <button type="button" className="ck-opt" role="radio" aria-checked={!delivery} onClick={() => update({ delivery: false })}>
@@ -409,18 +431,25 @@ export function Checkout(props: {
                         </>
                       )}
                       <p className="ck-privacy">
-                        {k.privacy}{" "}
-                        <a href="/privacy" target="_blank">
-                          {k.privacyLink}
-                        </a>
+                        {tablet ? (
+                          tb.privacy
+                        ) : (
+                          <>
+                            {k.privacy}{" "}
+                            <a href="/privacy" target="_blank">
+                              {k.privacyLink}
+                            </a>
+                          </>
+                        )}
                       </p>
                     </>
                   )}
 
                   {last && (
                     <>
+                      {tablet && <Notice tone="info">{tb.payBody}</Notice>}
                       {delivery && <Notice tone="info">{k.deliveryIsQr}</Notice>}
-                      {!delivery && (
+                      {!delivery && !tablet && (
                         <div className="ck-opts" role="radiogroup" aria-label={k.payment}>
                           <button type="button" className="ck-opt" role="radio" aria-checked={!qr} onClick={() => update({ payQr: false })}>
                             <Svg d={ICON.cash} />
@@ -434,7 +463,7 @@ export function Checkout(props: {
                           </button>
                         </div>
                       )}
-                      {!data.qrs.length && <Notice tone="info">{k.noQrs}</Notice>}
+                      {!data.qrs.length && !tablet && <Notice tone="info">{k.noQrs}</Notice>}
                       {qr && qrCode && (
                         <>
                           {data.qrs.length > 1 && (
@@ -507,10 +536,10 @@ export function Checkout(props: {
                       )}
                       <div className="cs-recap">
                         <h2 className="k-h2">{c.recap}</h2>
-                        {c.steps.slice(0, 3).map((label, i) => (
+                        {steps.slice(0, 3).map((label, i) => (
                           <div key={label} className="cs-recap-row">
                             <span>
-                              <span className="k-over">{shorts[i]}</span>
+                              <span className="k-over">{tablet ? label : shorts[i]}</span>
                               <strong>{answers[i]}</strong>
                             </span>
                             <button type="button" className="kb-link-btn" disabled={placing} onClick={() => go(i + 1)} aria-label={c.changeAria(label)}>

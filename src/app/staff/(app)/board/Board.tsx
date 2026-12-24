@@ -6,7 +6,7 @@ import { leaveInPlace } from "@/app/leaveAnimation";
 import { errorMessage, type Result } from "@/lib/errors";
 import { formatPeso } from "@/lib/money";
 import { strings } from "@/lib/strings";
-import { advanceOrderAction, approveProofAction, cancelOrderAction, markPaidCashAction, proofUrlAction, rejectProofAction } from "../../board-actions";
+import { advanceOrderAction, approveProofAction, cancelOrderAction, markPaidAction, proofUrlAction, rejectProofAction } from "../../board-actions";
 import { boardStep, type StaffCard } from "../../board/staffCard";
 import { Dialog } from "../Dialog";
 import { useStaff } from "../StaffShell";
@@ -70,7 +70,7 @@ export function Board() {
     const paid = o.paymentStatus === "paid";
     const submitted = !paid && o.proof?.review === "submitted";
     const rejected = !paid && o.proof?.review === "rejected";
-    const late = o.channel === "kiosk" && o.status === "new" && !paid && !submitted && minutes >= LATE_MIN;
+    const late = o.status === "new" && !paid && !submitted && minutes >= LATE_MIN;
     const area = o.fulfillment === "delivery" ? (o.deliveryZoneName ?? "") : "";
     const step = boardStep(o);
     // One action per card: a Payment proof is looked at before it's approved
@@ -78,12 +78,14 @@ export function Board() {
       step?.kind === "review"
         ? { label: b.viewProof, secondary: true, run: () => openProof(o.id) }
         : step?.kind === "markPaid"
-          ? { label: b.markPaidCash, run: () => run(o.id, () => markPaidCashAction(o.id)) }
+          ? { label: b.markPaidCash, run: () => run(o.id, () => markPaidAction(o.id, "cash")) }
           : step?.kind === "advance"
             ? step.to === "out_for_delivery"
               ? { label: b.next.out_for_delivery, run: () => show("rider", o.id) }
               : { label: b.next[step.to], run: () => run(o.id, () => advanceOrderAction(o.id)) }
             : null;
+    // Someone who said they'd pay at the counter may scan its QR code instead: marked as cash, the drawer would come up short
+    const payQr = step?.kind === "markPaid" ? () => run(o.id, () => markPaidAction(o.id, "qr_transfer")) : null;
     const error = failed?.id === o.id ? failed.text : "";
     const note =
       error ||
@@ -104,12 +106,13 @@ export function Board() {
       rejected,
       late,
       action,
+      payQr,
       note,
       noteCls: error ? "sa-note-error" : rejected || late ? "sa-note-warn" : "",
       who: o.customerName || b.walkIn,
-      channel: o.channel === "kiosk" ? b.kiosk : b.counter,
-      how: area ? b.delivery(area) : o.channel === "counter" ? (o.dineIn ? b.dineIn : b.takeOut) : b.pickup,
-      howShort: area ? b.deliveryShort : o.channel === "counter" ? (o.dineIn ? b.dineIn : b.takeOut) : b.pickup,
+      channel: strings.channels[o.channel],
+      how: area ? b.delivery(area) : o.channel === "kiosk" ? b.pickup : o.dineIn ? b.dineIn : b.takeOut,
+      howShort: area ? b.deliveryShort : o.channel === "kiosk" ? b.pickup : o.dineIn ? b.dineIn : b.takeOut,
       payState: paid ? ("paid" as const) : submitted ? ("submitted" as const) : rejected ? ("rejected" as const) : ("unpaid" as const),
     };
   };
@@ -167,6 +170,11 @@ export function Board() {
                       />
                       <div className="sa-ord-foot">
                         <span className={`sa-ord-note ${c.noteCls}`}>{c.note}</span>
+                        {c.payQr && (
+                          <button type="button" className="sa-link" aria-label={b.markPaidQrFor(c.no)} disabled={busy === o.id} onClick={c.payQr}>
+                            {b.markPaidQr}
+                          </button>
+                        )}
                         <button type="button" className="sa-link" aria-label={b.detailsFor(c.no)} onClick={() => show("details", o.id)}>
                           {b.details}
                         </button>

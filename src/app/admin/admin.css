@@ -84,11 +84,13 @@
 .ad-split { display: block; width: 100%; height: 28px; border-radius: 6px; overflow: hidden; }
 .ad-split-a { fill: var(--forest); }
 .ad-split-b { fill: var(--lime); }
+.ad-split-c { fill: #3f8fc4; } /* a lighter --sky: the token itself is hard to tell from forest when color-blind */
 .ad-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin: var(--space-2) 0 0; padding: 0; list-style: none; font-size: 14px; }
 .ad-legend li { display: flex; align-items: center; gap: var(--space-2); }
 .ad-key { width: 12px; height: 12px; border-radius: 3px; flex: none; }
 .ad-key-a { background: var(--forest); }
 .ad-key-b { background: var(--lime); }
+.ad-key-c { background: #3f8fc4; }
 
 .ad-rank { margin: var(--space-3) 0 0; padding: 0; list-style: none; display: grid; gap: var(--space-3); }
 .ad-rank-row { display: grid; grid-template-columns: 20px 44px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); }

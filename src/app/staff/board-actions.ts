@@ -57,9 +57,9 @@ export async function rejectProofAction(orderId: number, reason: string) {
   const me = await requireStaff();
   return attempt(() => ordering.rejectPaymentProof(db, me, id(orderId), String(reason), new Date()));
 }
-export async function markPaidCashAction(orderId: number) {
+export async function markPaidAction(orderId: number, paidBy: "cash" | "qr_transfer") {
   const me = await requireStaff();
-  return attempt(() => ordering.markPaidCash(db, me, id(orderId), new Date()));
+  return attempt(() => ordering.markPaidAtCounter(db, me, id(orderId), new Date(), paidBy === "qr_transfer" ? paidBy : "cash"));
 }
 export async function advanceOrderAction(orderId: number, riderName?: string) {
   const me = await requireStaff();

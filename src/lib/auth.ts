@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/db/client";
 import { COOKIE } from "@/lib/session";
-import { currentStaff, ownerFromSession, type StaffActor } from "@/modules/access";
+import { currentStaff, isKioskTablet, ownerFromSession, type StaffActor } from "@/modules/access";
 
 const cookieOptions = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" } as const;
 
@@ -17,6 +17,12 @@ export async function requireOwner(): Promise<{ ownerId: number }> {
   const session = ownerFromSession((await cookies()).get(COOKIE.owner)?.value, new Date());
   if (!session) redirect("/admin/sign-in");
   return session;
+}
+
+/** Whether the shop's own Kiosk tablet is asking. A Customer's phone has no device cookie, so it never reaches the database. */
+export async function onKioskTablet(): Promise<boolean> {
+  const deviceToken = (await cookies()).get(COOKIE.device)?.value;
+  return !!deviceToken && isKioskTablet(db, deviceToken);
 }
 
 /** The acting Staff member for every Staff app page and server action. Cached per request (layout + page both check). */

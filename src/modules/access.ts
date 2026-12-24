@@ -42,8 +42,8 @@ export async function createActivationCode(db: Db, label: string, now: Date): Pr
   return code;
 }
 
-/** Long-lived device token for the browser to keep, or null for an unknown, used or expired code. */
-export async function activateDevice(db: Db, code: string, now: Date): Promise<string | null> {
+/** Long-lived device token for the browser to keep, or null for an unknown, used or expired code. `kiosk`: it's the Kiosk tablet. */
+export async function activateDevice(db: Db, code: string, now: Date, kiosk = false): Promise<string | null> {
   const normalized = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
   return db.transaction(async (tx) => {
     // Marking used in the same statement as the check makes the code single-use under races.
@@ -60,10 +60,22 @@ export async function activateDevice(db: Db, code: string, now: Date): Promise<s
       .returning();
     if (!used) return null;
     const token = randomToken();
-    await tx.insert(shopDevice).values({ label: used.label, tokenHash: sha256(token), activatedAt: now });
+    await tx.insert(shopDevice).values({ label: used.label, tokenHash: sha256(token), activatedAt: now, kiosk });
     return token;
   });
 }
+
+/** The active Shop device this token was given to. */
+async function deviceByToken(db: Db, deviceToken: string) {
+  const [device] = await db
+    .select()
+    .from(shopDevice)
+    .where(and(eq(shopDevice.tokenHash, sha256(deviceToken)), eq(shopDevice.active, true)));
+  return device;
+}
+
+/** Whether this token belongs to a Kiosk tablet still in use. */
+export const isKioskTablet = async (db: Db, deviceToken: string) => (await deviceByToken(db, deviceToken))?.kiosk ?? false;
 
 // ── Staff ─────────────────────────────────────────────────────────────
 
@@ -74,11 +86,8 @@ export type StaffSignIn = { ok: true; staffSession: string } | { ok: false; reas
  * their open one (Switch staff). Five wrong PINs lock the device for five minutes.
  */
 export async function signInStaff(db: Db, deviceToken: string, pin: string, now: Date): Promise<StaffSignIn> {
-  const [device] = await db
-    .select()
-    .from(shopDevice)
-    .where(and(eq(shopDevice.tokenHash, sha256(deviceToken)), eq(shopDevice.active, true)));
-  if (!device) return { ok: false, reason: "device" };
+  const device = await deviceByToken(db, deviceToken);
+  if (!device || device.kiosk) return { ok: false, reason: "device" }; // Customers hold the Kiosk tablet, so it never opens the Staff app
   if (device.lockedUntil && device.lockedUntil > now) return { ok: false, reason: "locked" };
 
   // A shop has a handful of Staff, so checking each slow hash is fine. PINs are unique per active Staff (Admin enforces).
@@ -156,7 +165,7 @@ export async function reactivateStaff(db: Db, staffId: number, pin: string) {
 
 export async function listDevices(db: Db) {
   return db
-    .select({ id: shopDevice.id, label: shopDevice.label, activatedAt: shopDevice.activatedAt, active: shopDevice.active, lockedUntil: shopDevice.lockedUntil })
+    .select({ id: shopDevice.id, label: shopDevice.label, activatedAt: shopDevice.activatedAt, active: shopDevice.active, kiosk: shopDevice.kiosk, lockedUntil: shopDevice.lockedUntil })
     .from(shopDevice)
     .orderBy(desc(shopDevice.active), asc(shopDevice.label));
 }

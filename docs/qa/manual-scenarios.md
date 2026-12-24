@@ -32,4 +32,8 @@ a Customer phone (Kiosk), against a staging deploy with real object storage. Tic
 - [ ] New Orders ring "ding-dong" on both tablets, from a phone and from the counter tablet's POS; with the tablets' media volume up, it's heard over the blender
 - [ ] Print an Order slip from the board
 - [ ] Printer settings (top bar) on the counter tablet: turn on "Print the Order slip when an order is placed" and choose the shop's Bluetooth printer. Ring up two Orders quickly: both slips print whole, one after the other. Turn the printer off and ring up another: the app says which slip didn't print, and Print again prints it
+- [ ] **Kiosk tablet, set up:** Admin › Shop devices › generate a code; on the tablet open /staff/activate, enter it, tap "Use as Kiosk tablet"; install the Kiosk app, open it and pin it (Android's app pinning). Tap Connect printer and choose the tablet's own printer: the yellow bar goes away
+- [ ] **Kiosk tablet, order:** order Dine-in; the slip prints whole, says "Dine-in" and "Pay at the counter - Unpaid", and the paper width is right; the order rings on the Staff tablets; mark one paid in cash and one by QR; End shift expects only the cash one
+- [ ] **Kiosk tablet, next Customer:** after 20 seconds the menu is back with an empty cart; leave a cart untouched for 2 minutes and it empties
+- [ ] **Kiosk tablet, trouble:** turn its printer off and order: the screen says to pay at the counter with the order number, and the yellow bar shows. Turn it on and order again: it prints without choosing the printer again. Turn the Wi-Fi off for 5 minutes: the menu stays up, and the printer still works once it's back
 - [ ] Admin: dashboard figures match a hand count of the day; every CSV opens in a spreadsheet with ₱ amounts and Manila times

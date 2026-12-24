@@ -1,6 +1,7 @@
 "use server";
 // Kiosk actions: public endpoints with no sign-in, so every argument is untrusted (the modules validate it).
 import { db } from "@/db/client";
+import { onKioskTablet } from "@/lib/auth";
 import { attempt, UserError } from "@/lib/errors";
 import { withinLimit } from "@/lib/limit";
 import { menuOnce, shopOnce } from "@/lib/shop";
@@ -9,6 +10,7 @@ import { statusAt } from "@/modules/shop";
 import * as ordering from "@/modules/ordering";
 import { objectStorage } from "@/storage/s3";
 import { customerView } from "./order/customerView";
+import { slipReceipts } from "./slipReceipt";
 
 async function view(token: string) {
   const o = await ordering.orderByToken(db, String(token));
@@ -23,9 +25,21 @@ export async function proofUploadAction(contentType: string, size: number) {
 export async function placeOrderAction(input: ordering.KioskOrderInput) {
   return attempt(async () => {
     if (!(await withinLimit("placeOrder"))) throw new UserError("tooManyTries");
-    const o = await ordering.placeKioskOrder(db, input, new Date());
-    return { token: o.publicToken, orderNumber: o.orderNumber };
+    const tablet = await onKioskTablet();
+    const o = await ordering.placeKioskOrder(db, input, new Date(), tablet);
+    return { token: o.publicToken, orderNumber: o.orderNumber, total: o.total, receipts: tablet ? await receiptsFor(o.id) : null };
   });
+}
+
+/** The Order slip for the Kiosk tablet to print. The Order is placed by now, so failing here may only cost the slip. */
+async function receiptsFor(orderId: number) {
+  try {
+    const [o, shop] = await Promise.all([ordering.orderById(db, orderId), shopOnce()]);
+    return o && slipReceipts(o, shop);
+  } catch (e) {
+    console.error("Order slip not loaded for the Kiosk tablet", orderId, e);
+    return null;
+  }
 }
 
 /**

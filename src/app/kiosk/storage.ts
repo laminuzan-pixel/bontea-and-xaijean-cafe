@@ -32,6 +32,7 @@ export type SavedCheckout = {
   seen: number; // the furthest step reached: the rail opens steps up to here
   name: string;
   delivery: boolean;
+  dineIn: boolean; // the Kiosk tablet asks this instead of Pickup or Delivery
   zoneId: number | null;
   address: string;
   landmark: string;
@@ -41,7 +42,7 @@ export type SavedCheckout = {
   proof: { key: string; total: number; name: string } | null;
 };
 export const emptyCheckout: SavedCheckout = {
-  step: 1, seen: 1, name: "", delivery: false, zoneId: null, address: "", landmark: "", phone: "", payQr: false, qrId: null, proof: null,
+  step: 1, seen: 1, name: "", delivery: false, dineIn: false, zoneId: null, address: "", landmark: "", phone: "", payQr: false, qrId: null, proof: null,
 };
 
 // Per tab (sessionStorage), so a name, phone and address don't stay on a shared phone after the tab is closed.
@@ -58,6 +59,7 @@ export function loadCheckout(): SavedCheckout | null {
       seen: num(o.seen) ?? 1,
       name: str(o.name),
       delivery: o.delivery === true,
+      dineIn: o.dineIn === true,
       zoneId: num(o.zoneId),
       address: str(o.address),
       landmark: str(o.landmark),

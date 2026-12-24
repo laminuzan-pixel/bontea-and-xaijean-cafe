@@ -2,6 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 
 const FAILS_BEFORE_OFFLINE = 2; // one blip isn't worth a banner
+const MAX_WAIT_MS = 24 * 60 * 60_000; // browser timers can't wait past ~24 days; a closed day checks once a day
+
+/**
+ * For a shop tablet's poll: every `ms`, except while the shop is closed by Opening hours: then not at all until just
+ * after opening, so Neon's compute can sleep overnight (ADR 0001). `untilOpenMs`: see msUntilOpening.
+ */
+export const whileOpen = (ms: number, untilOpenMs: number | null) => (untilOpenMs === null ? ms : Math.min(MAX_WAIT_MS, untilOpenMs + 1_000));
 
 /**
  * The one place live updates live (ADR 0001): runs `poll` every `ms` while `active` and the tab is visible,
