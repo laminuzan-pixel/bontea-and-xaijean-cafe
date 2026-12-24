@@ -118,16 +118,40 @@ export default async function Sales({ searchParams }: { searchParams: Promise<Se
   });
 
   // Mixes, people, shifts
-  const kiosk = channels.find((c) => c.channel === "kiosk")?.orders ?? 0;
-  const counter = channels.find((c) => c.channel === "counter")?.orders ?? 0;
+  const placedOn = (channel: (typeof channels)[number]["channel"]) => channels.find((c) => c.channel === channel)?.orders ?? 0;
+  const kiosk = placedOn("kiosk");
+  const tablet = placedOn("kiosk_tablet");
   const cash = payments.find((p) => p.method === "cash")?.orders ?? 0;
   const qr = payments.find((p) => p.method === "qr_transfer")?.orders ?? 0;
-  const mix = (title: string, a: string, b: string, na: number, nb: number) => {
-    const t = na + nb;
-    const wa = t ? (100 * na) / t : 50;
-    return { title, a, b, na, nb, pa: `${pct(na, t)}%`, pb: `${t ? 100 - pct(na, t) : 0}%`, wa: f2(Math.max(0, wa - 0.6)), xb: f2(wa + 0.6), wb: f2(Math.max(0, 100 - wa - 0.6)) };
+  /** One bar split into parts, left to right. `key` picks the part's color (admin.css). */
+  const mix = (title: string, parts: { key: "a" | "b" | "c"; label: string; n: number }[]) => {
+    const t = parts.reduce((sum, p) => sum + p.n, 0);
+    const last = parts.length - 1;
+    let from = 0;
+    let left = 100; // the last part takes what's left, so the percentages add up
+    return {
+      title,
+      parts: parts.map((p, i) => {
+        const wide = t ? (100 * p.n) / t : 0;
+        const x = from + (i > 0 ? 0.6 : 0); // a gap between parts
+        from += wide;
+        const share = i === last ? Math.max(0, left) : pct(p.n, t);
+        left -= share;
+        return { ...p, share, x: f2(x), w: f2(Math.max(0, from - (i < last ? 0.6 : 0) - x)) };
+      }),
+    };
   };
-  const mixes = [mix(s.channel, s.kiosk, s.counter, kiosk, counter), mix(s.payment, r.cash, r.qr, cash, qr)];
+  const mixes = [
+    mix(s.channel, [
+      { key: "a", label: strings.channels.kiosk, n: kiosk },
+      ...(tablet ? [{ key: "c" as const, label: strings.channels.kiosk_tablet, n: tablet }] : []), // not every shop has one
+      { key: "b", label: strings.channels.counter, n: placedOn("counter") },
+    ]),
+    mix(s.payment, [
+      { key: "a", label: r.cash, n: cash },
+      { key: "b", label: r.qr, n: qr },
+    ]),
+  ];
   const topCups = Math.max(1, ...drinks.map((d) => d.cups));
   const multiDay = rg.from !== rg.to;
   const csv = CSV.map((report) => ({ label: s.csvReports[report], href: `/admin/reports/export?${new URLSearchParams({ ...rangeQuery(range), report })}` }));
@@ -243,19 +267,18 @@ export default async function Sales({ searchParams }: { searchParams: Promise<Se
             {mixes.map((m) => (
               <div key={m.title} className="ad-mixrow">
                 <p className="ad-mix-t">{m.title}</p>
-                <svg className="ad-split" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label={s.mixLabel(m.a, m.na, m.b, m.nb)}>
-                  <rect className="ad-split-a" x="0" y="0" width={m.wa} height="28" />
-                  <rect className="ad-split-b" x={m.xb} y="0" width={m.wb} height="28" />
+                <svg className="ad-split" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label={s.mixLabel(m.parts)}>
+                  {m.parts.map((p) => (
+                    <rect key={p.key} className={`ad-split-${p.key}`} x={p.x} y="0" width={p.w} height="28" />
+                  ))}
                 </svg>
                 <ul className="ad-legend">
-                  <li>
-                    <span className="ad-key ad-key-a" aria-hidden="true" />
-                    {m.a} <strong>{m.pa}</strong> <span className="k-muted">{s.ordersCount(m.na)}</span>
-                  </li>
-                  <li>
-                    <span className="ad-key ad-key-b" aria-hidden="true" />
-                    {m.b} <strong>{m.pb}</strong> <span className="k-muted">{s.ordersCount(m.nb)}</span>
-                  </li>
+                  {m.parts.map((p) => (
+                    <li key={p.key}>
+                      <span className={`ad-key ad-key-${p.key}`} aria-hidden="true" />
+                      {p.label} <strong>{p.share}%</strong> <span className="k-muted">{s.ordersCount(p.n)}</span>
+                    </li>
+                  ))}
                 </ul>
               </div>
             ))}

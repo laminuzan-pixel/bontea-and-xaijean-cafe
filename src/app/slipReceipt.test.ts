@@ -47,6 +47,12 @@ describe("slipReceipt", () => {
     expect(Math.max(...lines.map((l) => l.length))).toBeLessThanOrEqual(columns);
   });
 
+  it("tells the Kiosk tablet's Customer to pay at the counter, then how they paid", () => {
+    const text = (o: object) => printed(slipReceipt({ ...order, channel: "kiosk_tablet", ...o } as OrderDetails, shop, 48));
+    expect(text({ paymentStatus: "unpaid" })).toEqual(expect.arrayContaining(["Ana - Kiosk tablet - Dine-in", "Pay at the counter - Unpaid"]));
+    expect(text({ paymentMethod: "qr_transfer" })).toContain("QR transfer - Paid");
+  });
+
   it("turns an image into banded GS v 0 raster commands", () => {
     // 16×70: left half black, right half white → every row is 0xFF 0x00; 70 rows → bands of 64 + 6
     const grey = Array.from({ length: 16 * 70 }, (_, i) => (i % 16 < 8 ? 0 : 255));

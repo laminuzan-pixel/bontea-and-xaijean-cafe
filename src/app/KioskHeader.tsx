@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { strings } from "@/lib/strings";
 
 export const ReceiptIcon = () => (
@@ -6,33 +7,47 @@ export const ReceiptIcon = () => (
   </svg>
 );
 
-/** The Kiosk's top bar: logo, shop name with open status, and Your orders. Name and status are left out when unknown (the error page). Needs bontea-kiosk.css. `children`: the Menu's search, between the brand and the tools. */
-export function KioskHeader({ shopName, status, children }: { shopName?: string; status?: { text: string; open: boolean }; children?: React.ReactNode }) {
+/**
+ * The Kiosk's top bar: logo, shop name with open status, and Your orders. Name and status are left out when unknown (the error page). Needs bontea-kiosk.css.
+ * `children`: the Menu's search, between the brand and the tools. `tablet`: no links on the shop's Kiosk tablet, which must not reload (KioskTablet) or show one Customer's Orders to the next.
+ */
+export function KioskHeader({ shopName, status, children, tablet }: { shopName?: string; status?: { text: string; open: boolean }; children?: React.ReactNode; tablet?: boolean }) {
+  const Brand = tablet ? "div" : "a";
   return (
     <header className="kb-top">
       <div className="k-wrap kb-top-in">
-        <a className="kb-brand" href="/">
+        <Brand className="kb-brand" href={tablet ? undefined : "/"}>
           <img src="/logo.png" alt={shopName ? "" : strings.backToMenu} width={44} height={44} />
           {shopName && (
-            <span>
+            <span className="kb-name">
               <span className="kb-shop">{shopName}</span>
               {status && (
                 <span className="kb-meta">
                   <span className={status.open ? "kb-dot" : "kb-dot kb-dot-off"} aria-hidden="true" />
-                  {status.text}
+                  <span className="kb-meta-t">
+                    {/* each part stays whole: a long status ("Online orders paused") puts the address on its own line, never cut */}
+                    {status.text.split(" · ").map((part, i) => (
+                      <Fragment key={i}>
+                        {i > 0 && " · "}
+                        <span className="kb-meta-p">{part}</span>
+                      </Fragment>
+                    ))}
+                  </span>
                 </span>
               )}
             </span>
           )}
           <img src="/logo-xaijean.png" alt="" width={44} height={44} />
-        </a>
+        </Brand>
         {children}
-        <div className="kb-tools">
-          <a className="k-pill" href="/orders" aria-label={strings.kiosk.yourOrders}>
-            <ReceiptIcon />
-            <span className="kb-pill-label">{strings.kiosk.yourOrders}</span>
-          </a>
-        </div>
+        {!tablet && (
+          <div className="kb-tools">
+            <a className="k-pill" href="/orders" aria-label={strings.kiosk.yourOrders}>
+              <ReceiptIcon />
+              <span className="kb-pill-label">{strings.kiosk.yourOrders}</span>
+            </a>
+          </div>
+        )}
       </div>
     </header>
   );

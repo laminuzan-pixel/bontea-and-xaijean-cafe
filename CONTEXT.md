@@ -17,17 +17,21 @@ A shop worker who uses the Staff app. Created by the Owner with a name and a PIN
 _Avoid_: Cashier, employee, crew
 
 **PIN**:
-The 4-digit code a Staff member enters to use the Staff app, so every action is tied to who did it. Works only on a Shop device.
+The 4-digit code a Staff member enters to use the Staff app, so every action is tied to who did it. Works only on a Shop device that isn't the Kiosk tablet.
 
 **Shop device**:
-A tablet or phone the Owner has activated once from the Admin with a one-time code. The Staff app only accepts PINs on Shop devices.
+A tablet or phone the Owner has activated once from the Admin with a one-time code, either for the Staff app or as the Kiosk tablet. The Staff app only accepts PINs on Shop devices.
 _Avoid_: Terminal, register
 
 ## Surfaces
 
 **Kiosk**:
-The customer-facing ordering site, opened on the customer's own phone from a link or QR code.
+The customer-facing ordering site, opened on the customer's own phone from a link or QR code, or on the Kiosk tablet.
 _Avoid_: Online store, customer app, website
+
+**Kiosk tablet**:
+The Shop device that Customers share to order in the shop. It asks Take-out or Dine-in, prints each Order slip on its own printer for the Customer to take to the counter and pay, then forgets that Customer. It never takes a PIN.
+_Avoid_: Self-order machine, shop tablet
 
 **Staff app**:
 The counter-side app used by Staff. It has two parts: the POS and the Order board.
@@ -104,7 +108,7 @@ One Customer's purchase of one or more Menu items, placed through the Kiosk or t
 _Avoid_: Transaction, ticket, sale
 
 **Channel**:
-Where an Order was placed: Kiosk or Counter.
+Where an Order was placed: Kiosk (a Customer's own phone), Kiosk tablet or Counter.
 _Avoid_: Source, origin
 
 **Fulfillment**:
@@ -150,7 +154,7 @@ The legally required 20% discount applied by Staff at the POS, recorded with the
 _Avoid_: Promo, voucher
 
 **Payment method**:
-How an Order is paid: Cash at the counter, or QR transfer.
+How an Order is paid: Cash at the counter, or QR transfer. An Order to be paid at the counter gets its final Payment method when Staff mark it paid.
 _Avoid_: Payment type, tender
 
 **QR transfer**:

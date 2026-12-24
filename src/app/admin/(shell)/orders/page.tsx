@@ -15,7 +15,6 @@ import { FilterSelect } from "./FilterSelect";
 const o = strings.admin.ordersPage;
 const l = strings.admin.ordersList;
 const r = strings.admin.reports;
-const s = strings.admin.salesHome;
 const PAGE = 100;
 
 /** Every Order with filters (story 100; canvas Admin › Orders). */
@@ -95,7 +94,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             <input key={k} type="hidden" name={k} value={v} />
           ))}
           {filters.status && <input type="hidden" name="status" value={filters.status} />}
-          {select("channel", o.channel, order.channel.enumValues, { kiosk: r.kiosk, counter: r.counter })}
+          {select("channel", o.channel, order.channel.enumValues, { kiosk: r.kiosk, kiosk_tablet: r.kioskTablet, counter: r.counter })}
           {select("paymentStatus", o.paymentStatus, order.paymentStatus.enumValues, { paid: o.paid, unpaid: o.unpaid })}
           <noscript>
             <button type="submit" className="bt-btn bt-btn-secondary">
@@ -142,7 +141,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 </span>
               </div>
               {shown.map((x) => {
-                const ch = x.channel === "kiosk" ? s.kiosk : s.counter;
+                const ch = strings.channels[x.channel];
                 const who = x.customerName || l.walkIn;
                 const at = when(x.placedAt, x.orderDate);
                 const paid = x.paymentStatus === "paid";

@@ -35,7 +35,7 @@ const choicesOf = (d: MenuDrink, l: CartLine) =>
 /** POS · Counter intake (stories 44–52): a Drink opens with the usual choices picked, add it, edit lines, Take-out/Dine-in, Senior/PWD, pay in one tap. */
 export function Pos(props: { vatRegistered: boolean; categories: { id: number; name: string; section: Section; drinks: Drink[] }[] }) {
   const drinks = props.categories.flatMap((c) => c.drinks);
-  const { setTicketOpen, refresh } = useStaff();
+  const { setTicketOpen, refresh, autoPrint } = useStaff();
   const order = useCurrentOrder();
   const [ticket, setTicket] = order.ticket;
   const [dineIn, setDineIn] = order.dineIn;
@@ -118,7 +118,9 @@ export function Pos(props: { vatRegistered: boolean; categories: { id: number; n
     setPaying(true);
     setPayError("");
     const lines = senior ? ticket : ticket.map((l) => ({ ...l, seniorPwd: false }));
-    const r = await ringUpAction({ lines, paymentMethod, dineIn, customerName, seniorPwd: senior ?? undefined }).catch(() => null);
+    const ringUp = ringUpAction({ lines, paymentMethod, dineIn, customerName, seniorPwd: senior ?? undefined }).catch(() => null);
+    autoPrint(ringUp.then((x) => (x?.ok ? x.value : null))); // before the wait: Chrome opens its printer picker only straight from the tap
+    const r = await ringUp;
     setBusy(false);
     setPaying(false);
     if (r?.ok) {

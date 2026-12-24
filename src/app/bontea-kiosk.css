@@ -98,8 +98,21 @@ a.bt-btn-ghost { color: var(--ink) !important; }
 .kb-dot-off { background: var(--honey); box-shadow: 0 0 0 2px var(--honey-soft); }
 .kb-search { order: 3; flex: 1 1 100%; }
 .kb-tools { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); }
-/* Phones: the shop name wraps between the two logos so Your orders stays on the first row */
-@container page (max-width: 767px) { .kb-brand { flex: 1 1 0; } }
+/* Phones: smaller logos and text keep the shop name and the status line on one line each between the logos (a longer name
+   ends in "…"; a longer status breaks only at its "·"), Your orders stays a round button on the first row, and extra top space keeps the bar clear of a notch */
+.kb-dot { flex: none; }
+@container page (width < 768px) {
+  .kb-top-in { column-gap: var(--space-3); padding-top: calc(var(--space-3) + 10px + env(safe-area-inset-top, 0px)); }
+  .kb-brand { flex: 1 1 0; gap: var(--space-2); }
+  .kb-brand img { width: 36px; height: 36px; }
+  .kb-name { min-width: 0; }
+  .kb-shop { font-size: 16px; }
+  .kb-meta { font-size: 12px; }
+  .kb-shop { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kb-meta-t { min-width: 0; }
+  .kb-meta-p { white-space: nowrap; }
+}
+@container page (width < 480px) { .kb-tools .k-pill { width: 48px; height: 48px; padding: 0; } }
 .kb-pill-label { display: none; }
 @container page (min-width: 480px) { .kb-pill-label { display: inline; } }
 @container page (min-width: 768px) { .kb-search { order: 0; flex: 1 1 260px; max-width: 520px; margin-left: var(--space-4); } .kb-top-in { flex-wrap: nowrap; } }

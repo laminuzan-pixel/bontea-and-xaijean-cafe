@@ -1,37 +1,41 @@
 "use client";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, use, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@/app/bontea/ds";
-import { useSound } from "@/app/chime";
+import { dingDong, useSound } from "@/app/chime";
+import { OrderSlip } from "@/app/OrderSlip";
+import { autoPrintOn, PrinterSettings, printSlip } from "@/app/SlipPrint";
+import { slipReceipts } from "@/app/slipReceipt";
 import { useAutoScrollbars } from "@/app/useAutoScrollbars";
-import { usePolling } from "@/app/usePolling";
+import { usePolling, whileOpen } from "@/app/usePolling";
+import { useWakeLock } from "@/app/useWakeLock";
 import { errorMessage } from "@/lib/errors";
 import { strings } from "@/lib/strings";
 import { switchStaffAction } from "../actions";
-import { boardAction, refundSentAction, setKioskPausedAction } from "../board-actions";
+import { boardAction, refundSentAction, setKioskPausedAction, slipAction } from "../board-actions";
 import { Dialog, DialogHost } from "./Dialog";
 import { StaffTabs } from "./StaffTabs";
 
 const t = strings.staff;
 const b = t.board;
+const pr = t.slip.printer;
 const POLL_MS = 5_000; // Order board (spec: Platform)
-const MAX_IDLE_POLL_MS = 24 * 60 * 60_000; // browser timers can't wait past ~24 days; a closed day checks once a day
 const FLASH_MS = 8_000;
 
 export type BoardData = Extract<Awaited<ReturnType<typeof boardAction>>, { changed: true }>;
+type RungUp = { id: number; orderNumber: number };
 
-/**
- * Every 5 s, except while the shop is closed by Opening hours: then not at all until just after opening, even with
- * Orders still open, so Neon's compute can sleep overnight (ADR 0001). No Kiosk Order can arrive while closed, and a
- * tap or a Staff action still refreshes the board.
- */
-const pollMs = (d: BoardData) => (d.untilOpenMs === null ? POLL_MS : Math.min(MAX_IDLE_POLL_MS, d.untilOpenMs + 1_000));
+/** Asleep while closed, even with Orders still open: no Kiosk Order can arrive then, and a tap or a Staff action still refreshes the board. */
+const pollMs = (d: BoardData) => whileOpen(POLL_MS, d.untilOpenMs);
 
 const StaffContext = createContext<{
   board: BoardData;
   refresh: () => Promise<void>;
   flash: number[];
   setTicketOpen: (open: boolean) => void;
+  autoPrint: (order: Promise<RungUp | null>) => void;
 } | null>(null);
 
 export function useStaff() {
@@ -42,8 +46,9 @@ export function useStaff() {
 
 /**
  * The Staff app frame on both tabs. It polls the Order board data (open Orders, Done today, Kiosk paused) so the tab
- * count, Refund due dot and pause state stay live; the Order board reads the same data. New Kiosk Orders (anything
- * Staff didn't ring up) chime and show a toast on every tab, and flash on the Order board.
+ * count, Refund due dot and pause state stay live; the Order board reads the same data. Every new Order, from the Kiosk
+ * or a POS, rings the doorbell on every tab and flashes on the Order board; a toast names the ones not rung up here.
+ * Also prints Order slips as the POS rings Orders up, when this tablet is set to (Printer dialog).
  */
 export function StaffShell(props: { staffName: string; shopName: string; initial: BoardData; children: React.ReactNode }) {
   const path = usePathname();
@@ -52,37 +57,27 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
   const [flash, setFlash] = useState<number[]>([]);
   const [arrived, setArrived] = useState("");
   const [ticketOpen, setTicketOpen] = useState(false);
-  const [dialog, setDialog] = useState<null | "staff" | "done">(null);
+  const [dialog, setDialog] = useState<null | "staff" | "done" | "printer">(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [pausing, setPausing] = useState(false);
+  const [slip, setSlip] = useState<Awaited<ReturnType<typeof slipAction>> | null>(null); // the last one printed from here
+  const [unprinted, setUnprinted] = useState<(RungUp & { why: string }) | null>(null);
   const seen = useRef(new Set(props.initial.open.map((o) => o.id)));
-  const sound = useSound();
+  const sound = useSound(dingDong);
   useAutoScrollbars();
-
-  // Counter tablets stay awake so new Orders are never missed; the browser drops the lock when hidden, so re-take it.
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null;
-    const take = () => {
-      if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").then((l) => (lock = l), () => {});
-    };
-    take();
-    document.addEventListener("visibilitychange", take);
-    return () => {
-      document.removeEventListener("visibilitychange", take);
-      void lock?.release();
-    };
-  }, []);
+  useWakeLock(); // so new Orders are never missed
 
   async function refresh() {
     const next = await boardAction(data.version);
     if (!next.changed) return setData((d) => ({ ...d, now: next.now, kioskPaused: next.kioskPaused, untilOpenMs: next.untilOpenMs }));
-    const fresh = next.open.filter((o) => !seen.current.has(o.id) && o.channel === "kiosk");
+    const fresh = next.open.filter((o) => !seen.current.has(o.id));
     next.open.forEach((o) => seen.current.add(o.id));
     if (fresh.length) {
       const ids = fresh.map((o) => o.id);
-      const text = fresh.map((o) => b.newKiosk(strings.orderNumber(o.orderNumber))).join(". ");
+      const others = fresh.filter((o) => !o.mine); // the POS already says "paid" for one rung up here
+      const text = others.map((o) => b.newOrder(strings.channels[o.channel], strings.orderNumber(o.orderNumber))).join(". ");
       sound.chime();
-      setArrived(text);
+      if (text) setArrived(text);
       setFlash((f) => [...f, ...ids]);
       setTimeout(() => {
         setFlash((f) => f.filter((id) => !ids.includes(id)));
@@ -107,6 +102,25 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
     setTicketOpen(false);
     refresh().catch(() => {}); // the poll retries and shows the offline banner
   }, [view]);
+  useEffect(() => setDialog(null), [path]); // Done today stays up until the slip opened from it is there
+
+  /** Prints an Order's slip, even one still being saved (null: it wasn't). Call it straight from the tap (see printSlip). */
+  async function printOrder(order: Promise<RungUp | null>) {
+    const receipts = order.then(async (o) => {
+      if (!o) return null;
+      const s = await slipAction(o.id).catch(() => {
+        throw new Error(pr.notLoaded);
+      });
+      flushSync(() => setSlip(s)); // Browser print prints what's on the page
+      return slipReceipts(s.o, s.shop);
+    });
+    const why = await printSlip(receipts);
+    const o = await order;
+    if (o && why) setUnprinted({ ...o, why });
+  }
+  const autoPrint = (order: Promise<RungUp | null>) => {
+    if (autoPrintOn()) void printOrder(order);
+  };
 
   async function togglePause() {
     setPausing(true);
@@ -121,7 +135,7 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
   const initial = props.staffName.trim().charAt(0).toUpperCase();
 
   return (
-    <StaffContext value={{ board: data, refresh, flash, setTicketOpen }}>
+    <StaffContext value={{ board: data, refresh, flash, setTicketOpen, autoPrint }}>
       <DialogHost value={host}>
         <div className={`k-root sa sa-a sa-view-${view}${ticketOpen ? " is-ticket-open" : ""}`}>
           <div className="k-cq">
@@ -152,6 +166,9 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
                   <span className="sa-tool-label">{b.doneToday}</span>
                   {refunds > 0 && <span className="sa-due" aria-hidden="true" />}
                 </button>
+                <button type="button" className="sa-tool sa-printer" aria-label={pr.setup} onClick={() => setDialog("printer")}>
+                  <PrinterIcon />
+                </button>
                 <button type="button" className="sa-tool sa-who" aria-label={t.whoLabel(props.staffName)} onClick={() => setDialog("staff")}>
                   <span className="sa-avatar" aria-hidden="true">
                     {initial}
@@ -177,6 +194,27 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
                     <span>{b.tapForSound}</span>
                   </div>
                 )}
+                {unprinted && view !== "slip" && (
+                  <div className="sa-alert sa-alert-print">
+                    <PrinterIcon />
+                    <span>
+                      {pr.notPrinted(strings.orderNumber(unprinted.orderNumber))} {unprinted.why}
+                    </span>
+                    <button
+                      type="button"
+                      className="sa-link"
+                      onClick={() => {
+                        setUnprinted(null); // one tap, one slip
+                        void printOrder(Promise.resolve(unprinted));
+                      }}
+                    >
+                      {pr.again}
+                    </button>
+                    <button type="button" className="sa-link" onClick={() => setUnprinted(null)}>
+                      {t.close}
+                    </button>
+                  </div>
+                )}
               </div>
 
               <main className="sa-main">{props.children}</main>
@@ -194,6 +232,12 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
               </div>
             )}
           </div>
+          {/* On paper only; a slip's own page prints that one */}
+          {slip && view !== "slip" && (
+            <div className="sa-autoslip">
+              <OrderSlip o={slip.o} shop={slip.shop} />
+            </div>
+          )}
         </div>
 
         {dialog === "staff" && (
@@ -201,6 +245,9 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
             <p className="k-muted sa-p">{t.staffMenuBody(props.staffName)}</p>
             <Button variant="secondary" disabled={pausing} onClick={togglePause}>
               {pauseLong}
+            </Button>
+            <Button variant="ghost" onClick={() => setDialog("printer")}>
+              {pr.setup}
             </Button>
             <form action={switchStaffAction}>
               <Button type="submit" variant="ghost" block>
@@ -213,8 +260,21 @@ export function StaffShell(props: { staffName: string; shopName: string; initial
           </Dialog>
         )}
         {dialog === "done" && <DoneToday done={data.done} onClose={() => setDialog(null)} onChange={refresh} />}
+        {dialog === "printer" && (
+          <Dialog title={pr.setup} onClose={() => setDialog(null)}>
+            <PrinterSettings auto />
+          </Dialog>
+        )}
       </DialogHost>
     </StaffContext>
+  );
+}
+
+function PrinterIcon() {
+  return (
+    <svg className="k-i" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 9V3h10v6 M7 17H4v-7h16v7h-3 M7 14h10v7H7Z" />
+    </svg>
   );
 }
 
@@ -246,9 +306,10 @@ function DoneToday({ done, onClose, onChange }: { done: BoardData["done"]; onClo
             )}
           </span>
           <span className="sa-done-links">
-            <a className="sa-link" href={`/staff/slip/${o.id}`}>
+            {/* Not a page load: that would mute the doorbell and forget the Bluetooth printer */}
+            <Link className="sa-link" href={`/staff/slip/${o.id}`} prefetch={false}>
               {b.slip}
-            </a>
+            </Link>
             {o.refundStatus === "due" && (
               <Button variant="secondary" disabled={busy === o.id} onClick={() => refundSent(o.id)}>
                 {b.markRefundSent}

@@ -53,6 +53,14 @@ export function CodeForm({ error, attempt }: { error?: string; attempt: string }
       <Button type="submit" size="kiosk-lg" block disabled={!complete}>
         {t.activate}
       </Button>
+      <div className="sx-field">
+        <Button type="submit" name="kiosk" value="1" variant="secondary" size="kiosk-lg" block disabled={!complete} aria-describedby="sx-kiosk-hint">
+          {t.useAsKiosk}
+        </Button>
+        <span className="sx-hint" id="sx-kiosk-hint">
+          {t.useAsKioskHint}
+        </span>
+      </div>
       <p className="sx-owner">{t.ownerHint}</p>
     </form>
   );

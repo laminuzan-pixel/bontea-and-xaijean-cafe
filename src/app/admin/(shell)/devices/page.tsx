@@ -33,7 +33,7 @@ export default async function ShopDevices() {
               active={x.active}
               // No unlock in the app: a lock clears by itself after five minutes.
               locked={x.active && !!x.lockedUntil && x.lockedUntil > now}
-              sub={x.active ? d.activated(date.format(x.activatedAt)) : d.offSub}
+              sub={[x.kiosk && strings.channels.kiosk_tablet, x.active ? d.activated(date.format(x.activatedAt)) : d.offSub].filter(Boolean).join(" · ")}
             />
           ))}
         </div>

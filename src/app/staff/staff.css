@@ -23,7 +23,7 @@
 .sa-tab-n { min-width: 24px; height: 24px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: var(--radius-full); background: var(--lime); color: var(--ink); font-size: 13px; font-weight: 700; }
 .sa-tools { grid-area: tools; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); background: var(--surface-raised); border-bottom: 1px solid var(--line); }
 .sa-tool { position: relative; min-width: 48px; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: var(--space-2); padding: 0 var(--space-3); border: 1.5px solid var(--line-strong); border-radius: var(--radius-full); background: var(--surface-raised); color: var(--ink); font-size: 14px; line-height: 17px; font-weight: 600; white-space: nowrap; }
-.sa-tool-label, .sa-long, .sa-pause { display: none; }
+.sa-tool-label, .sa-long, .sa-pause, .sa-printer { display: none; }
 .sa-pause[aria-pressed="true"] { background: var(--honey-soft); border-color: var(--honey); color: var(--honey); }
 .sa-avatar { width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-full); background: var(--forest-soft); color: var(--forest); font-family: var(--font-display); font-weight: 700; }
 .sa-who { padding: 0 var(--space-2); }
@@ -190,7 +190,7 @@
 
 /* ---------- Phone ---------- */
 @container page (max-width: 767px) {
-  /* Pause lives under the Staff button, but shows in the header while the Kiosk is paused */
+  /* Pause and Printer settings live under the Staff button, but Pause shows in the header while the Kiosk is paused */
   .sa .sa-pause[aria-pressed="true"] { display: flex; }
   .sa .sa-pause .sa-short { display: none; }
 }
@@ -223,7 +223,7 @@
 /* ---------- Tablet and up ---------- */
 @container page (min-width: 768px) {
   .sa .sa-phone-only, .sa .sa-cartbar { display: none; }
-  .sa .sa-pause { display: flex; }
+  .sa .sa-pause, .sa .sa-printer { display: flex; }
   .sa .sa-tool-label { display: inline; }
   .sa .sa-ticket { position: static; z-index: auto; display: flex; grid-area: ticket; border-left: 1px solid var(--line); translate: none; transition: none; }
   .sa .sa-menu { grid-area: menu; }
@@ -277,10 +277,15 @@
   .sa-a .sa-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
 }
 
-/* The header holds two tabs and three tools; the shop name shows only where they all fit beside it */
+/* The header holds two tabs and four tools; the shop name shows only where they all fit beside it */
 @container page (min-width: 768px) and (max-width: 1279px) { .sa-a .sa-brand-txt { display: none; } }
 /* Portrait tablets: the tabs and tools fill the row, so only the BonTea logo fits beside them */
 @container page (min-width: 768px) and (max-width: 859px) { .sa-a .sa-brand-xj { display: none; } }
+/* and Done today is just its icon, as on a phone */
+@container page (768px <= width < 960px) { .sa-a .sa-done .sa-tool-label { display: none; } }
+/* The Staff button shows only its initial, then a name of limited length, so a long one can't push the tabs over the logo */
+@container page (768px <= width < 1100px) { .sa-a .sa-who .sa-tool-label { display: none; } }
+.sa-who .sa-tool-label { max-width: 104px; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Short screens: less chrome, so there's room to work ---------- */
 @media (max-height: 559px) {
@@ -319,7 +324,8 @@
 }
 @container page (min-width: 768px) {
   .sa-a .sa-app { --sa-corner: var(--radius-xl); --sa-top: var(--space-6); --sa-side: var(--space-6); --sa-rows: var(--space-4); --sa-content: var(--space-6); }
-  .sa-a .sa-brand { gap: var(--sa-side); padding: 0; }
+  /* the logos start on the sidebar's content line (or the board's), and sit together as a pair */
+  .sa-a .sa-brand { gap: var(--space-3); padding: 0 0 0 var(--sa-side); }
   .sa-a .sa-board { padding-bottom: var(--sa-side); }
   .sa-a .sa-ticket .sa-panel-head { min-height: 0; padding: var(--sa-top) var(--space-3) calc(var(--sa-rows) - 4px) var(--space-4); }
 }
@@ -347,11 +353,14 @@
 .sa-alert { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; margin: 0 var(--space-3) var(--space-2); padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-md); font-size: 15px; line-height: 20px; font-weight: 600; text-align: left; }
 .sa-alert .k-i { width: 22px; height: 22px; }
 .sa-alert span { min-width: 0; }
-.sa-alert-offline { background: var(--honey-soft); color: var(--honey); }
+.sa-alert-offline, .sa-alert-print { background: var(--honey-soft); color: var(--honey); }
 .sa-alert-new { background: var(--lime); color: var(--ink); }
 /* Floats over every tab, below the header so the tabs stay visible; taps go through it */
 .sa-toast { position: fixed; z-index: 110; top: calc(72px + var(--space-3)); pointer-events: none; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 2 * var(--space-4)); margin: 0; box-shadow: var(--shadow-lg); animation: m-drop var(--dur-base) var(--ease-out); }
 .sa-alert-sound { background: var(--forest-soft); color: var(--forest); }
+/* A slip that didn't print; its buttons drop below the text on a phone */
+.sa-alert-print { flex-wrap: wrap; row-gap: 0; }
+.sa-alert-print span { flex: 1 1 240px; }
 .sa-note-error { color: var(--danger); font-weight: 600; }
 .sa-saving { display: flex; align-items: center; justify-content: center; gap: var(--space-2); margin: 0; color: var(--forest); font-size: 15px; font-weight: 600; }
 .sa-spin { animation: sa-spin 900ms linear infinite; }
@@ -407,7 +416,7 @@
 .sa-print .sa-paper-head img { filter: grayscale(1); }
 @media print {
   .sa.k-root { overflow: visible; background: #ffffff; }
-  .sa .sa-brand, .sa .sa-tabs, .sa .sa-tools, .sa .sa-alerts, .sa .sa-toast, .sa .sa-slip-bar { display: none !important; }
+  .sa .sa-brand, .sa .sa-tabs, .sa .sa-tools, .sa .sa-alerts, .sa .sa-toast, .sa .sa-slip-bar, .sa .k-ovl { display: none !important; }
   .sa .sa-app, .sa .sa-main, .sa .sa-slip-view { display: block; height: auto; overflow: visible; padding: 0; background: #ffffff; }
   .sa .sa-paper { max-width: 80mm; border: 0; box-shadow: none; color: #000000; }
   .sa .sa-paper-head span, .sa .sa-paper-opts { color: #000000; }
@@ -456,8 +465,10 @@
 .sx-top { min-width: 0; height: 64px; display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-4); color: var(--on-forest); }
 .sx-top img { width: 44px; height: 44px; flex: none; }
 .sx-top-txt { display: flex; flex-direction: column; min-width: 0; line-height: 18px; white-space: nowrap; }
-.sx-top-txt strong { font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 22px; }
+.sx-top-txt strong { font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 22px; overflow: hidden; text-overflow: ellipsis; }
 .sx-top-txt span { font-size: 13px; }
+/* phones keep the room for the shop name */
+@container page (width < 600px) { .sx-top .sx-top-xj { display: none; } }
 .sx-person { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-4) 0 var(--space-2); border: 1.5px solid #ffffff80; border-radius: var(--radius-full); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .sx-avatar { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--lime); color: var(--ink); font-family: var(--font-display); font-weight: 700; }
 .sx-shift { width: 100%; max-width: 400px; margin: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
@@ -492,8 +503,9 @@
   .sx-band { padding: var(--space-6); }
   .sx-band img { width: 80px; height: 80px; }
   .sx-sheet, .sx-page { padding: var(--space-8) var(--space-6); }
-  .sx-app .sx-top { height: 72px; padding: 0 var(--space-5); }
-  .sx-top img { width: 56px; height: 56px; }
+  /* the same logos and left edge as the Staff app's header */
+  .sx-app .sx-top { height: 72px; padding: 0 var(--space-5) 0 var(--space-6); }
+  .sx-top img { width: 52px; height: 52px; }
 }
 @container page (min-width: 900px) {
   .sx-gate { grid-template-columns: 38% minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
@@ -601,12 +613,18 @@ img.sa-proof { width: auto; max-width: 100%; height: auto; max-height: min(420px
 .sa-print-actions { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .sa-print-setup summary { min-height: 48px; display: inline-flex; align-items: center; padding: 0 var(--space-2); color: var(--forest); font-size: 15px; font-weight: 600; cursor: pointer; }
 .sa-print-setup > div { position: absolute; top: 100%; right: 0; z-index: 5; width: min(280px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-md); }
-.sa-print-setup label { display: flex; flex-direction: column; gap: 4px; color: var(--ink); font-size: 14px; font-weight: 600; }
-.sa-print-setup select { height: 48px; padding: 0 var(--space-3); border: 1.5px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--ink); font: inherit; font-weight: 400; font-size: 16px; }
-.sa-print-setup p { margin: 0; color: var(--ink-muted); font-size: 13px; }
+.sa-print-fields { display: flex; flex-direction: column; gap: var(--space-3); }
+.sa-print-fields label:not(.sa-holder) { display: flex; flex-direction: column; gap: 4px; color: var(--ink); font-size: 14px; font-weight: 600; }
+.sa-print-fields select { height: 48px; padding: 0 var(--space-3); border: 1.5px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--ink); font: inherit; font-weight: 400; font-size: 16px; }
+.sa-print-fields p, .sa-print-fields small { margin: 0; color: var(--ink-muted); font-size: 13px; }
+.sa-print-fields small { display: block; font-weight: 400; }
 .sa-print-error { flex-basis: 100%; margin: 0; color: var(--danger); font-size: 14px; text-align: right; }
+/* A slip printed as its Order is placed (StaffShell): never on screen, and alone on paper */
+.sa-autoslip { display: none; }
 /* Browser print: the slip at the chosen paper's printable width (SlipPrint sets data-paper) */
 @media print {
+  .sa:has(> .sa-autoslip) > :not(.sa-autoslip) { display: none; }
+  .sa-autoslip { display: block; }
   html[data-paper="58"] .sa .sa-paper, html[data-paper="58"] .ad .ad-order .sa-paper { width: 48mm; max-width: 48mm; }
   html[data-paper="80"] .sa .sa-paper, html[data-paper="80"] .ad .ad-order .sa-paper { width: 72mm; max-width: 72mm; }
 }

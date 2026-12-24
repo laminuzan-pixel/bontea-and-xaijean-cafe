@@ -7,6 +7,7 @@ import { strings } from "@/lib/strings";
 import type { MenuDrink } from "@/modules/menu";
 import { tryPriceLine, type CartLine } from "@/modules/pricing";
 import { ALL_ICON, categoryIcon } from "../bontea/menuArt";
+import type { placeOrderAction } from "../kiosk-actions";
 import { KioskHeader } from "../KioskHeader";
 import { useAutoScrollbars } from "../useAutoScrollbars";
 import { Checkout } from "./Checkout";
@@ -17,6 +18,7 @@ import "./menu.css";
 const k = strings.kiosk;
 
 export type KioskDrink = MenuDrink & { photoUrl: string | null };
+export type PlacedOrder = Extract<Awaited<ReturnType<typeof placeOrderAction>>, { ok: true }>["value"];
 export type KioskData = {
   shopName: string;
   shopAddress: string; // the header line: "Open now · {address}"
@@ -24,6 +26,8 @@ export type KioskData = {
   bestsellerIds: number[];
   zones: { id: number; name: string; fee: number; minimum: number | null }[];
   qrs: { id: number; label: string; url: string }[];
+  /** Only on the shop's Kiosk tablet (KioskTablet), which takes over once an Order is placed. */
+  tablet?: { placed: (order: PlacedOrder) => void };
 };
 
 /**
@@ -165,7 +169,7 @@ function Menu(props: {
   return (
     <div className="k-root kb-page">
       <div className="k-cq" inert={!!props.sheet}>
-        <KioskHeader shopName={data.shopName} status={{ text: k.withAddress(k.openNow, data.shopAddress), open: true }}>
+        <KioskHeader shopName={data.shopName} status={{ text: k.withAddress(k.openNow, data.shopAddress), open: true }} tablet={!!data.tablet}>
           <label className="k-search kb-search">
             <span className="k-vh">{k.search}</span>
             <Svg d={SEARCH} className="k-i" />
@@ -226,7 +230,7 @@ function Menu(props: {
             )}
             <footer className="k-foot">
               <span>{k.withAddress(data.shopName, data.shopAddress)}</span>
-              <a href="/privacy">{k.privacyLink}</a>
+              {!data.tablet && <a href="/privacy">{k.privacyLink}</a>}
             </footer>
           </main>
           <CartPanel {...props} />
@@ -285,7 +289,7 @@ const checkoutLink = (onCheckout: () => void) => ({
 function CartPanel(props: CartProps) {
   const { cart, drinks, delivery, setDelivery, setCart } = props;
   const { priced, count, subtotal } = cartTotals(props);
-  const payHint = delivery ? k.deliveryIsQr : props.data.qrs.length ? k.payPickupHint : k.noQrs;
+  const payHint = props.data.tablet ? k.tablet.payHint : delivery ? k.deliveryIsQr : props.data.qrs.length ? k.payPickupHint : k.noQrs;
   return (
     <aside className="kb-order" aria-label={k.yourCart}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
@@ -376,7 +380,7 @@ function CartBar(props: CartProps) {
       <span className={props.bump ? `k-count ${props.bump % 2 ? "k-pop" : "k-pop-b"}` : "k-count"}>{count}</span>
       <span className="kb-bar-info">
         <span className="k-muted" style={{ fontSize: 13 }}>
-          {k.cartBarLabel(count, props.delivery)}
+          {props.data.tablet ? k.drinkCount(count) : k.cartBarLabel(count, props.delivery)}
         </span>
         <strong className="k-num">{subtotal}</strong>
       </span>

@@ -170,7 +170,7 @@ Screens update by polling every few seconds (ADR 0001). Drink photos and Payment
 
 - **Menu** — Drinks, categories, Option groups, Options, per-Size prices, Sold out, Featured. Interface: read menu for Kiosk/POS (excluding archived, flagging Sold out), Bestsellers (top 4 by cups over last 7 days ∪ Featured), Owner CRUD.
 - **Pricing** — pure function: given menu snapshot, cart lines (Drink, Size, Options, quantity), Fulfillment + Delivery Area, Senior/PWD flag and VAT setting → line prices, subtotal, Delivery fee, discount, total. Used by Kiosk, POS and server; the server always recomputes and never trusts client totals.
-- **Ordering** — the core. Interface (commands): `placeKioskOrder`, `ringUpCounterOrder`, `submitPaymentProof`, `approvePaymentProof`, `rejectPaymentProof`, `markPaidCash`, `advanceOrder`, `cancelOrder` (Customer or Staff), `markRefundSent`, `autoCancelExpired(now)`. Queries: open Orders for the Order board, one Order for the order page (by unguessable public token), today's done list. Every command validates the transition, records the acting Staff member, and appends an Order event.
+- **Ordering** — the core. Interface (commands): `placeKioskOrder`, `ringUpCounterOrder`, `submitPaymentProof`, `approvePaymentProof`, `rejectPaymentProof`, `markPaidAtCounter`, `advanceOrder`, `cancelOrder` (Customer or Staff), `markRefundSent`, `autoCancelExpired(now)`. Queries: open Orders for the Order board, one Order for the order page (by unguessable public token), today's done list. Every command validates the transition, records the acting Staff member, and appends an Order event.
 - **Shop** — settings: shop details, Opening hours, Kiosk pause, Delivery Areas, payment QR codes, VAT setting. Exposes `isAcceptingKioskOrders(now)`.
 - **Access** — Owner email/password sign-in (password hashed with a slow hash, HTTP-only session cookie); Shop device activation (Owner generates a one-time code in Admin; entering it on a device stores a long-lived device token cookie); Staff PIN sign-in only on an active Shop device; 5 wrong PINs locks that device for 5 minutes; PINs stored hashed. Owner sign-in, device activation, Kiosk placement, Payment proof uploads and browser error reports are capped per caller address (`attempt_limit`).
 - **Shifts** — start on PIN sign-in, switch staff, End shift with counted cash → End-of-shift summary (expected cash = Cash-paid Orders in the Shift − cash Refunds).
@@ -186,7 +186,8 @@ Order status:   New → Brewing → Ready → Completed            (Pickup)
                 any open status → Cancelled
 Payment status: Unpaid → Paid      (Payment proof review: Submitted → Approved | Rejected → Submitted …)
 
-Kiosk, Cash (Pickup only):  placed New+Unpaid ──markPaidCash──▶ Brewing+Paid
+Kiosk, Cash (Pickup only):  placed New+Unpaid ──markPaidAtCounter (cash, or the counter's QR code)──▶ Brewing+Paid
+Kiosk tablet (in the shop): the same, with Take-out or Dine-in instead of Pickup or Delivery
 Kiosk, QR transfer:         placed New+Unpaid+proof Submitted
                               ──approve──▶ Brewing+Paid
                               ──reject(reason)──▶ New+Unpaid+proof Rejected ──re-upload──▶ Submitted

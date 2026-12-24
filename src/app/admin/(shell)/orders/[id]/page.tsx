@@ -44,7 +44,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
             <dl className="ad-dl">
               <div>
                 <dt>{o.channel}</dt>
-                <dd>{x.channel === "kiosk" ? strings.admin.salesHome.kiosk : strings.admin.salesHome.counter}</dd>
+                <dd>{strings.channels[x.channel]}</dd>
               </div>
               <div>
                 <dt>{o.payment}</dt>

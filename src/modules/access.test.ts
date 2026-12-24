@@ -80,6 +80,20 @@ describe("Shop device activation", () => {
     expect(device).toMatchObject({ label: "Bar tablet", active: true });
   });
 
+  it("sets up the Kiosk tablet: it never takes a PIN, and stops being one once deactivated", async () => {
+    await addStaff("Ana", "1234");
+    const code = await createActivationCode(db, "Kiosk", clock.now());
+    const token = (await activateDevice(db, code, clock.now(), true))!;
+    expect(await access.isKioskTablet(db, token)).toBe(true);
+    expect(await signInStaff(db, token, "1234", clock.now())).toEqual({ ok: false, reason: "device" });
+
+    expect(await access.isKioskTablet(db, await activatedDevice())).toBe(false); // a Staff tablet's Kiosk stays the online one
+    expect(await access.isKioskTablet(db, "not-a-device")).toBe(false);
+    const [kiosk] = (await access.listDevices(db)).filter((d) => d.kiosk);
+    await access.deactivateDevice(db, kiosk.id, clock.now());
+    expect(await access.isKioskTablet(db, token)).toBe(false);
+  });
+
   it("rejects an expired code", async () => {
     const code = await createActivationCode(db, "Bar tablet", clock.now());
     clock.advance(minutes(16));

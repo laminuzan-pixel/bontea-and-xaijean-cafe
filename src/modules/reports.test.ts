@@ -50,7 +50,7 @@ describe("one shop day", () => {
     at("2026-11-14T05:05:00Z"); // 1 PM
     await ring("Jun", "qr_transfer", [{ ...(await line("Brown Sugar Pearl Milk Tea", 3)), seniorPwd: true }], { name: "Lola Nena", idNumber: "SC-123" }); // ₱360 − ₱72 = ₱288
     const k = await kiosk("cash", [await line("Wintermelon Milk Tea")]); // ₱110
-    await ordering.markPaidCash(db, tills.Jun, k.id, clock.now());
+    await ordering.markPaidAtCounter(db, tills.Jun, k.id, clock.now());
     const refunded = await kiosk("qr_transfer", [await line("Iced Spanish Latte")]); // ₱130 paid, then Refund
     await ordering.approvePaymentProof(db, tills.Ana, refunded.id, clock.now());
     await ordering.staffCancelOrder(db, tills.Ana, refunded.id, "Out of milk", clock.now());

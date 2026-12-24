@@ -11,10 +11,11 @@ const DEVICE_COOKIE_SECONDS = 400 * 24 * 60 * 60; // browsers cap cookies at 400
 
 export async function activateDeviceAction(form: FormData) {
   if (!(await withinLimit("activate"))) redirect("/staff/activate?error=tooManyTries");
-  const token = await activateDevice(db, String(form.get("code") ?? ""), new Date());
+  const kiosk = form.has("kiosk"); // which of the two buttons was tapped
+  const token = await activateDevice(db, String(form.get("code") ?? ""), new Date(), kiosk);
   if (!token) redirect("/staff/activate?error=1");
   await setCookie(COOKIE.device, token, DEVICE_COOKIE_SECONDS);
-  redirect("/staff/sign-in");
+  redirect(kiosk ? "/" : "/staff/sign-in");
 }
 
 /** Switch staff: signs this person out of the device. Their Shift stays open and resumes at their next PIN. */
