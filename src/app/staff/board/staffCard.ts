@@ -1,8 +1,9 @@
 import type { OrderDetails } from "@/modules/ordering";
 
-/** What an Order board card needs (Staff only: includes Delivery contact details for the Rider). */
-export const staffCard = (o: OrderDetails) => ({
+/** What an Order board card needs (Staff only: includes Delivery contact details for the Rider). `shiftId`: whoever is looking. */
+export const staffCard = (o: OrderDetails, shiftId: number) => ({
   id: o.id,
+  mine: o.channel === "counter" && o.paidShiftId === shiftId, // rung up in this Shift, so on this tablet
   orderNumber: o.orderNumber,
   channel: o.channel,
   fulfillment: o.fulfillment,

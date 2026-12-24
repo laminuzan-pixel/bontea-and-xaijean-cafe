@@ -1,8 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+type Sound = (ctx: AudioContext) => void;
+
 /** Browsers only allow sound after a tap: opens the audio context on the first one. `on` is true only while it can play. */
-export function useSound() {
+export function useSound(sound: Sound = softChime) {
   const audio = useRef<AudioContext | null>(null);
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -16,27 +18,43 @@ export function useSound() {
     window.addEventListener("click", unlock);
     return () => window.removeEventListener("click", unlock);
   }, []);
-  return { on, chime: useCallback(() => chime(audio.current), []) };
+  return { on, chime: useCallback(() => play(audio.current, sound), [sound]) };
 }
 
-/** A short two-tone chime, no audio file needed. Silent until the first tap unlocks audio. */
-function chime(ctx: AudioContext | null) {
+/** Silent until the first tap unlocks audio. */
+function play(ctx: AudioContext | null, sound: Sound) {
   if (!ctx) return;
   // A page that was tapped before may resume on its own; if the browser refuses, the banner asks for a tap.
-  if (ctx.state !== "running") return void ctx.resume().then(() => ctx.state === "running" && notes(ctx), () => {});
-  notes(ctx);
+  if (ctx.state !== "running") return void ctx.resume().then(() => ctx.state === "running" && sound(ctx), () => {});
+  sound(ctx);
 }
 
-function notes(ctx: AudioContext) {
-  [880, 1320].forEach((hz, i) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const t = ctx.currentTime + i * 0.18;
-    osc.frequency.value = hz;
-    gain.gain.setValueAtTime(0.25, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.35);
+/** One note, no audio file needed: `loud` (0 to 1) at `at` seconds from now, fading out over `secs`. */
+function strike(ctx: AudioContext, hz: number, at: number, loud: number, secs: number) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const t = ctx.currentTime + at;
+  osc.frequency.value = hz;
+  gain.gain.setValueAtTime(loud, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + secs);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + secs);
+}
+
+/** A short, soft two-tone chime, for the Customer's own phone. */
+function softChime(ctx: AudioContext) {
+  [880, 1320].forEach((hz, i) => strike(ctx, hz, i * 0.18, 0.25, 0.35));
+}
+
+/** A doorbell, "ding-dong" twice, to be heard across the shop: about as loud as it goes before it distorts. */
+export function dingDong(ctx: AudioContext) {
+  const DING = 988;
+  const DONG = 784;
+  [[DING, 0], [DONG, 0.55], [DING, 1.6], [DONG, 2.15]].forEach(([hz, at]) => {
+    strike(ctx, hz, at, 0.5, 1.6);
+    // a metal chime bar's overtones, which small tablet speakers carry best
+    strike(ctx, hz * 2.76, at, 0.3, 1);
+    strike(ctx, hz * 5.4, at, 0.12, 0.5);
   });
 }

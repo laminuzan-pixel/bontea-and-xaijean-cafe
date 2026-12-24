@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { Badge, Button, OrderCard, TextField } from "@/app/bontea/ds";
 import { leaveInPlace } from "@/app/leaveAnimation";
@@ -218,9 +219,9 @@ export function Board() {
               {b.viewProof}
             </Button>
           )}
-          <a className="bt-btn bt-btn-ghost" href={`/staff/slip/${target.id}`}>
+          <Link className="bt-btn bt-btn-ghost" href={`/staff/slip/${target.id}`} prefetch={false}>
             {b.slip}
-          </a>
+          </Link>
           <Button variant="ghost" className="sa-act-danger" onClick={() => show("cancel", target.id)}>
             {b.cancel}
           </Button>

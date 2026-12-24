@@ -11,7 +11,7 @@ a Customer phone (Kiosk), against a staging deploy with real object storage. Tic
 
 ## Prototype scenarios
 
-- [ ] **Cash Kiosk Order paid at the counter** — phone orders Pickup + Cash; it appears on the board (flash + chime); "Mark paid · cash" → Brewing; phone updates by itself
+- [ ] **Cash Kiosk Order paid at the counter** — phone orders Pickup + Cash; it appears on the board (flash + ding-dong); "Mark paid · cash" → Brewing; phone updates by itself
 - [ ] **QR transfer approved** — phone pays by QR transfer and uploads a Payment proof; board shows "Proof to check"; View Payment proof shows the image; Approve → Brewing
 - [ ] **Proof rejected, then re-uploaded** — Reject with a reason; phone shows the reason and lets the Customer upload again; board shows "Proof to check" again; Approve
 - [ ] **30-minute auto-cancel** — leave a cash Kiosk Order unpaid for 30 minutes; it cancels ("Unpaid after 30 minutes") on the board and the phone
@@ -29,5 +29,7 @@ a Customer phone (Kiosk), against a staging deploy with real object storage. Tic
 - [ ] Phone: the cart survives switching to the e-wallet app and back
 - [ ] Phone: airplane mode on the order page shows "Connection lost"; it recovers when back online
 - [ ] Tablets in portrait and landscape: nothing cut off, every button easy to hit
+- [ ] New Orders ring "ding-dong" on both tablets, from a phone and from the counter tablet's POS; with the tablets' media volume up, it's heard over the blender
 - [ ] Print an Order slip from the board
+- [ ] Printer settings (top bar) on the counter tablet: turn on "Print the Order slip when an order is placed" and choose the shop's Bluetooth printer. Ring up two Orders quickly: both slips print whole, one after the other. Turn the printer off and ring up another: the app says which slip didn't print, and Print again prints it
 - [ ] Admin: dashboard figures match a hand count of the day; every CSV opens in a spreadsheet with ₱ amounts and Manila times

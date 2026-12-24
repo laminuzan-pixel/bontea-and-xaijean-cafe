@@ -14,7 +14,7 @@ export async function ringUpAction(input: ordering.CounterOrderInput) {
   const me = await requireStaff();
   return attempt(async () => {
     const o = await ordering.ringUpCounterOrder(db, me, input, new Date());
-    return { orderNumber: o.orderNumber };
+    return { id: o.id, orderNumber: o.orderNumber };
   });
 }
 

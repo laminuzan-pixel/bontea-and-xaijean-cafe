@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrderSlip } from "@/app/OrderSlip";
 import { SlipPrint } from "@/app/SlipPrint";
@@ -20,12 +21,12 @@ export default async function OrderSlipPage({ params }: { params: Promise<{ id: 
   return (
     <section className="sa-slip-view" aria-label={s.label(strings.orderNumber(o.orderNumber))}>
       <div className="sa-slip-bar">
-        <a className="sa-slip-back" href="/staff/board">
+        <Link className="sa-slip-back" href="/staff/board">
           <svg className="k-i k-i-20" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M19 12H5 M11 6l-6 6 6 6" />
           </svg>
           {s.back}
-        </a>
+        </Link>
         <SlipPrint receipts={slipReceipts(o, shop)} className="bt-btn bt-btn-primary">
           {s.print}
         </SlipPrint>

@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 async function openTill(page: Page, staffName: string, pin: string) {
   await page.goto("/admin/sign-in");
   await page.getByLabel("Email").fill(process.env.E2E_OWNER_EMAIL!);
-  await page.getByLabel("Password").fill(process.env.E2E_OWNER_PASSWORD!);
+  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_OWNER_PASSWORD!); // not "Show password"
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/admin$/);
 
@@ -96,6 +96,100 @@ test("POS: Senior/PWD discount only on the holder's ticked Drink", async ({ page
   await expect(page.getByText("−₱24")).toBeVisible(); // 20% of ₱120 only (shop is non-VAT)
   await page.getByRole("button", { name: "Cash", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: /Order #\d{3} paid/ })).toBeVisible();
+});
+
+type Fakes = { paper: number[]; printerOn: boolean; prints: number; notes: number };
+
+/** A pretend Bluetooth printer: its bytes land in window.paper, and like a real one it refuses a write during another. */
+const fakePrinter = () => {
+  const w = window as unknown as Fakes;
+  Object.assign(w, { paper: [], printerOn: true, prints: 0 });
+  let writing = false;
+  const writeValueWithResponse = async (chunk: Uint8Array) => {
+    if (writing) throw new Error("GATT operation already in progress.");
+    writing = true;
+    await new Promise((r) => setTimeout(r));
+    writing = false;
+    w.paper.push(...chunk);
+  };
+  const server = { getPrimaryServices: async () => [{ getCharacteristics: async () => [{ properties: { write: true }, writeValueWithResponse }] }] };
+  const connect = async () => {
+    if (!w.printerOn) throw new Error("Bluetooth Device is no longer in range.");
+    return server;
+  };
+  Object.defineProperty(navigator, "bluetooth", { value: { requestDevice: async () => ({ name: "Test printer", gatt: { connect } }) } });
+  window.print = () => void w.prints++;
+};
+
+test("POS: with auto-print on, each Order's slip prints as it's placed, one at a time", async ({ page }) => {
+  await page.addInitScript(fakePrinter);
+  await openTill(page, "Gia", "8642");
+  const printWith = async (method: string) => {
+    await page.getByRole("button", { name: "Printer settings" }).click();
+    await page.getByLabel("Print the Order slip when an order is placed").check();
+    await page.getByLabel("Print with").selectOption(method);
+    if (method === "Bluetooth printer") await page.getByRole("button", { name: "Choose the printer" }).click();
+    if (method === "Bluetooth printer") await expect(page.getByRole("button", { name: "Test printer · Change" })).toBeVisible();
+    await page.keyboard.press("Escape");
+  };
+  const placeOrder = async (drink: RegExp) => {
+    await addDrink(page, drink);
+    await page.getByRole("button", { name: "Cash", exact: true }).click();
+    return (await page.getByRole("status").filter({ hasText: /Order #\d{3} paid/ }).textContent())!.match(/#\d{3}/)![0];
+  };
+  /** Order numbers of the slips on paper, down to their last line. */
+  const printed = async () => {
+    const text = await page.evaluate(() => (window as unknown as Fakes).paper.map((b) => String.fromCharCode(b)).join(""));
+    return [...text.matchAll(/(#\d{3})\n[^#]*not an official receipt/g)].map((m) => m[1]);
+  };
+
+  await printWith("Bluetooth printer");
+  const first = await placeOrder(/^Matcha Latte/);
+  const second = await placeOrder(/^Wintermelon Milk Tea/); // while the first slip still prints
+  await expect.poll(printed).toEqual([first, second]);
+
+  await page.evaluate(() => void ((window as unknown as Fakes).printerOn = false));
+  const third = await placeOrder(/^Matcha Latte/); // still placed, and Staff learn which slip is missing
+  await expect(page.getByText(`Order slip ${third} didn't print.`)).toBeVisible();
+  await page.evaluate(() => void ((window as unknown as Fakes).printerOn = true));
+  await page.getByRole("button", { name: "Print again" }).click();
+  await expect.poll(printed).toEqual([first, second, third]);
+
+  await printWith("Browser print");
+  const fourth = await placeOrder(/^Matcha Latte/);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Fakes).prints)).toBe(1);
+  await page.emulateMedia({ media: "print" }); // on paper: that slip alone
+  await expect(page.getByRole("article")).toContainText(fourth);
+  await expect(page.getByRole("button")).toHaveCount(0);
+});
+
+// Story 56, for every Channel: the bar hears an Order rung up at the counter too.
+test("A new Order rings on every Staff tablet, and a toast names it on the others", async ({ page, browser }) => {
+  const fakeSound = () => {
+    const w = window as unknown as Fakes & { AudioContext: unknown };
+    w.notes = 0;
+    const param = { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+    const node = { frequency: param, gain: param, connect: (to: unknown) => to, start: () => void w.notes++, stop() {} };
+    w.AudioContext = class {
+      state = "running";
+      currentTime = 0;
+      resume = async () => {};
+      createOscillator = () => node;
+      createGain = () => node;
+    };
+  };
+  const counter = page;
+  const bar = await (await browser.newContext()).newPage();
+  for (const tablet of [counter, bar]) await tablet.addInitScript(fakeSound);
+  await openTill(counter, "Hana", "9753");
+  await openTill(bar, "Ivy", "7531");
+  await bar.getByRole("link", { name: "Order board" }).click(); // any tap turns the sound on
+
+  await addDrink(counter, /^Matcha Latte/);
+  await counter.getByRole("button", { name: "Cash", exact: true }).click();
+  await expect(bar.getByText(/^New Counter order #\d{3}$/)).toBeVisible();
+  for (const tablet of [counter, bar]) await expect.poll(() => tablet.evaluate(() => (window as unknown as Fakes).notes)).toBeGreaterThan(0);
+  await expect(counter.getByText(/^New Counter order/)).toHaveCount(0); // it just said "paid"
 });
 
 // The Kiosk reads the menu and shop settings from a cache (lib/shop), so each change must expire it at once.

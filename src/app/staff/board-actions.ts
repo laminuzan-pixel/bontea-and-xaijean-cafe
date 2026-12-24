@@ -2,7 +2,7 @@
 import { db } from "@/db/client";
 import { requireStaff } from "@/lib/auth";
 import { attempt } from "@/lib/errors";
-import { shopChanged } from "@/lib/shop";
+import { shopChanged, shopOnce } from "@/lib/shop";
 import { manilaDate } from "@/lib/time";
 import * as ordering from "@/modules/ordering";
 import { isKioskPaused, kioskStatus, msUntilOpening, setKioskPaused } from "@/modules/shop";
@@ -16,7 +16,7 @@ import { staffCard } from "./board/staffCard";
  * again (`changed: false`). `untilOpenMs` is set while the shop is closed by Opening hours (see StaffShell's poll).
  */
 export async function boardAction(since?: string) {
-  await requireStaff();
+  const me = await requireStaff();
   const now = new Date();
   // Auto-cancel runs alongside: what it cancels writes Order events, so at worst the next poll shows it.
   const [, lastEvent, kioskPaused, status] = await Promise.all([
@@ -30,7 +30,15 @@ export async function boardAction(since?: string) {
   const base = { now: now.getTime(), version, kioskPaused, untilOpenMs: msUntilOpening(status, now) };
   if (since === version) return { ...base, changed: false as const };
   const [open, done] = await Promise.all([ordering.openOrders(db), ordering.todaysDoneOrders(db, now)]);
-  return { ...base, changed: true as const, open: open.map(staffCard), done };
+  return { ...base, changed: true as const, open: open.map((o) => staffCard(o, me.shiftId)), done };
+}
+
+/** One Order's slip, for the Staff app to print as the POS rings it up. */
+export async function slipAction(orderId: number) {
+  await requireStaff();
+  const [o, { name, address, vatRegistered }] = await Promise.all([ordering.orderById(db, Number(orderId)), shopOnce()]);
+  if (!o) throw new Error("No such Order to print");
+  return { o, shop: { name, address, vatRegistered } };
 }
 
 /** A short-lived signed URL for the Payment proof image (private area; Staff only). Null when there is no image. */
